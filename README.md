@@ -2,15 +2,22 @@
 
 本地运行的个人收藏助手。Karakeep 负责网页剪藏、收藏管理和搜索。Star Notebook 同步 GitHub Stars，跟踪指定仓库的 Release 与 README，并将带出处的更新摘要写回 Karakeep。中文语义检索使用本地多语言 E5 模型。
 
+## 组件关系
+
+Karakeep 是本项目的主界面、收藏数据库和搜索入口。Star Notebook 只负责后台同步与摘要写入，写入后的 Stars、网页和更新摘要都在 Karakeep 原生 Dashboard 中使用。13872 端口的页面只用于首次体验 Magpie 和中文问答，不是另一套收藏界面。
+
 ## 在这台 Mac 上开始
 
-**先看看效果。** 打开演示页，点「试搜」。默认的中文问题会找出 SQLite 的英文备份文档。点「查看项目更新摘要」能读到最近的发行记录和原文。[打开演示收藏](http://127.0.0.1:13872/?demo=1)
+**先看看效果。** 直接打开 Karakeep 原生页面，演示账号里的 Stars、网页剪藏和项目摘要都在原生书签流中。[打开 Karakeep](http://127.0.0.1:13871/dashboard/bookmarks)
 
-**用自己的收藏。** 打开访达，按 ⇧⌘H 进入个人主目录，在 `star-notebook` 文件夹双击「打开我的收藏.app」。浏览器会打开个人收藏页。下次可从同一浏览器直接进入。[打开我的收藏](http://127.0.0.1:13872/?personal=1)
+**用自己的收藏。** 打开访达，按 ⇧⌘H 进入个人主目录，在 `star-notebook` 文件夹双击「打开我的收藏.app」。它会直接打开 Karakeep 原生 Dashboard。首次打开时，用 `.local/personal/login.json` 中的邮箱和密码登录一次，之后由浏览器保持登录。[打开 Karakeep](http://127.0.0.1:13871/dashboard/bookmarks)
 
-- 粘贴 GitHub 个人主页，点「开始同步」。公开 Stars 会每小时更新，首次同步期间可以继续使用页面。
-- 粘贴网页地址，点「收藏网页」。网页完成索引后，可用中文在页面顶部搜回来。
-- 点击「查看项目更新摘要」，展开「关注 GitHub 项目」，粘贴仓库链接关注后续发行和 README 更新。
+- GitHub Stars 由后台同步到 Karakeep 原生书签流，公开 Stars 每小时更新。
+- 网页用 Karakeep 官方浏览器扩展或原生新书签框保存，之后直接用顶部搜索。
+- 项目发行和 README 变化会写入一条可搜索的 Karakeep 摘要书签，打开即可查看原文链接。
+- 在 Karakeep 原生新建文本书签，并以 `问 Magpie：` 开头，后台会另建一条答案书签，列出结论、推荐仓库和可核对的 GitHub 来源。
+
+13872 端口的中文检索与 Magpie 试验页仍保留为辅助入口。它不替代 Karakeep，也不承载收藏数据。
 
 ## 安装和命令行入口
 
@@ -22,7 +29,7 @@ bin/start
 bin/demo
 ```
 
-`bin/demo` 只用于生成公开演示样本。默认的 `personal` 资料库存自己的内容。要使用 Karakeep 的完整管理界面或浏览器扩展，个人账号的邮箱和密码保存在 `.local/personal/login.json`，演示账号在 `.local/demo/login.json`。本机快捷入口仅向解锁的浏览器提供个人资料，授权有效期为 30 天，过期后再次双击即可。[Karakeep 完整管理界面](http://127.0.0.1:13871)
+`bin/demo` 只用于生成公开演示样本。默认的 `personal` 资料库存自己的内容。个人账号的邮箱和密码保存在 `.local/personal/login.json`，演示账号在 `.local/demo/login.json`。[Karakeep 原生管理界面](http://127.0.0.1:13871/dashboard/bookmarks)
 
 ## 同步自己的 Stars
 
@@ -66,7 +73,7 @@ Karakeep 网页和官方 MCP 都能搜索 **关注项目更新摘要 · Star Not
 
 ## 用 Magpie 问收藏或读更新
 
-打开这台 Mac 上的 Magpie。在收藏页搜一个问题，点「问 Magpie」即可得到中文回答和编号来源。也可以先点「查看项目更新摘要」，再点「用 Magpie 总结」。页面列出本机 Magpie 已启用的模型，可以直接切换。
+打开这台 Mac 上的 Magpie。辅助页仍可用于试验中文回答和项目摘要。日常使用直接在 Karakeep 原生界面新建以 `问 Magpie：` 开头的文本书签，后台会把答案写入相邻的原生文本书签。
 
 普通搜索使用本地 E5 索引。点击生成时，收藏助手会把问题和当前收藏库中最多四条相关标题、摘录交给选中的模型。选择云端模型时，这些内容会经 Magpie 发送给相应的服务商。项目每小时的同步继续使用本地摘录。
 
@@ -88,7 +95,7 @@ Karakeep 网页和官方 MCP 都能搜索 **关注项目更新摘要 · Star Not
 
 ## 运行、维护与数据位置
 
-- `docker compose ps` 查看六个服务。`docker compose stop` 暂停，`bin/start` 恢复。后台任务需要 Docker 正在运行。快捷入口和 Karakeep 管理界面均绑定本机 `127.0.0.1`。
+- `docker compose ps` 查看七个服务。`docker compose stop` 暂停，`bin/start` 恢复。后台任务需要 Docker 正在运行。快捷入口和 Karakeep 管理界面均绑定本机 `127.0.0.1`。
 - `.env` 保存本地监听端口和服务密钥，`.local/<profile>/` 保存登录信息、API 密钥、SQLite 同步状态及最近一次后台结果。Karakeep 正文、附件及搜索索引位于 Compose 的 `data` 和 `index` 命名卷中。备份时停止相关服务，同时保留这两个卷、`.local/` 和 `.env`。
 - Git 跟踪源码、配置、依赖锁与测试。模型文件、个人数据、密钥、第三方 npm 安装目录均已忽略。更换模型或向量维数需要重建向量索引。
 - 在仓库根目录运行 `python3 -m unittest discover -s tests -v` 做针对性回归，`bin/model-check` 核对本地模型服务、鉴权和跨语种排序。Hugging Face 下载受限时可以先运行 `bin/model-prepare --source modelscope`，文件会按同一 SHA-256 校验。

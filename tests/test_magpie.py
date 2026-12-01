@@ -105,6 +105,42 @@ class MagpieTests(unittest.TestCase):
         self.remote.side_effect = [{"name": "magpie"}, {"data": []}]
         self.assertEqual(magpie.catalog(), {"models": [], "default": ""})
 
+    def test_personal_star_search_expands_question_and_caps_public_evidence(self):
+        rows = [
+            {
+                "title": f"org/repo-{index}",
+                "url": f"https://github.com/org/repo-{index}",
+                "excerpt": "public repository description",
+            }
+            for index in range(8)
+        ]
+        with (
+            patch.object(magpie.repo_search, "has_repositories", return_value=True),
+            patch.object(magpie.repo_search, "search", return_value=rows),
+        ):
+            self.remote.side_effect = [
+                {"name": "magpie"},
+                {"data": [{"id": self.model, "display_name": "演示模型"}]},
+                {
+                    "choices": [
+                        {"message": {"content": '{"terms":["speech recognition"]}'}}
+                    ]
+                },
+                {
+                    "choices": [{"message": {"content": "可用。[1]"}}]
+                },
+            ]
+            result = magpie.answer(
+                "personal", "search", "哪个工具能转录录音？", self.model
+            )
+        self.assertEqual(len(result["sources"]), 3)
+        expansion = self.remote.call_args_list[2].args[1]
+        self.assertEqual(expansion["messages"][1]["content"], "哪个工具能转录录音？")
+        final = self.remote.call_args_list[3].args[1]
+        evidence = json.loads(final["messages"][1]["content"])["sources"]
+        self.assertEqual(len(evidence), 3)
+        self.assertNotIn("repo-4", json.dumps(final))
+
 
 class GatewayTransportTests(unittest.TestCase):
     def test_application_id_and_no_redirect(self):

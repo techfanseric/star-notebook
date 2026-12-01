@@ -1,18 +1,17 @@
 """Open the personal library from Finder, starting its local services as needed."""
 
-import json
 import os
 import re
 import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 from urllib.error import URLError
+from urllib.parse import quote
 
-from .guide_auth import sign
+from .guide_auth import sign_ticket
 from .local import HTTP, ROOT, exclusive
 
 
@@ -27,18 +26,64 @@ def local_url(name, default_port):
     return f"http://127.0.0.1:{int(value or default_port)}"
 
 
-def ready(guide_url, web_url):
+def ready(web_url):
     if not (ROOT / ".local/personal/keys.json").is_file():
         return False
     try:
-        with HTTP.open(guide_url + "/api/state", timeout=2) as reply:
-            state = json.load(reply)
-        if not isinstance(state, dict) or not isinstance(state.get("personal"), bool):
-            return False
         with HTTP.open(web_url + "/api/health", timeout=2) as reply:
             return reply.status == 200
     except (OSError, URLError, ValueError):
         return False
+
+
+def guide_ready(guide_url):
+    try:
+        with HTTP.open(guide_url + "/assist", timeout=2) as reply:
+            return reply.status == 200
+    except (OSError, URLError, ValueError):
+        return False
+
+
+def ensure_guide_key():
+    """Create the local handoff key before the guide container starts."""
+    path = ROOT / ".local/guide.key"
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with exclusive(path.parent):
+        try:
+            key = path.read_text(encoding="ascii").strip()
+        except FileNotFoundError:
+            key = None
+        except UnicodeDecodeError as error:
+            raise RuntimeError(
+                "本机入口密钥文件损坏，请检查 .local/guide.key。"
+            ) from error
+        if key is not None and not re.fullmatch(
+            r"[A-Za-z0-9_-]{40,128}", key
+        ):
+            raise RuntimeError("本机入口密钥文件损坏，请检查 .local/guide.key。")
+        if key is not None:
+            return key
+        key = secrets.token_urlsafe(48)
+        fd, temporary = tempfile.mkstemp(prefix=".guide-key-", dir=path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="ascii") as handle:
+                handle.write(key + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, path)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+        return key
+
+
+def native_ticket():
+    return sign_ticket(
+        ensure_guide_key(), "native-login", int(time.time()) + 90
+    )
 
 
 def docker_ready():
@@ -85,25 +130,18 @@ def start_services():
         )
 
 
-def launcher_key(folder):
-    folder.mkdir(mode=0o700, exist_ok=True)
-    path = folder / "guide.key"
-    with exclusive(folder):
-        if not path.exists():
-            with NamedTemporaryFile(mode="w", dir=folder, delete=False) as temp:
-                temp.write(secrets.token_urlsafe(32) + "\n")
-            Path(temp.name).replace(path)
-        key = path.read_text().strip()
-    if not re.fullmatch(r"[A-Za-z0-9_-]{40,128}", key):
-        raise RuntimeError("本机入口密钥文件损坏，请检查 .local/guide.key。")
-    return key
-
-
-def open_personal(guide_url, key):
+def open_personal(web_url, guide_url=None, ticket=None):
     # LaunchServices receives the URL over stdin, away from process arguments.
+    destination_url = web_url + "/dashboard/bookmarks"
+    if guide_url and ticket:
+        destination_url = guide_url + "/native-login?ticket=" + quote(ticket, safe="")
+
+    # Values are generated locally or loaded from the local .env. Escape them
+    # before embedding into the AppleScript source sent through stdin.
+    destination_url = destination_url.replace("\\", "\\\\").replace('"', '\\"')
     script = (
         'use framework "AppKit"\n'
-        f"set destination to current application's NSURL's URLWithString:\"{guide_url}/#key={key}\"\n"
+        f"set destination to current application's NSURL's URLWithString:\"{destination_url}\"\n"
         "set opened to current application's NSWorkspace's sharedWorkspace()'s openURL:destination\n"
         'if not (opened as boolean) then error "浏览器未能打开收藏库。"\n'
     )
@@ -123,21 +161,21 @@ def open_personal(guide_url, key):
 
 def main():
     os.umask(0o077)
-    guide_url = local_url("GUIDE_PORT", 13872)
     web_url = local_url("WEB_PORT", 13871)
-    if not ready(guide_url, web_url):
+    guide_url = local_url("GUIDE_PORT", 13872)
+    ticket = native_ticket()
+    if not ready(web_url) or not guide_ready(guide_url):
         start_services()
         for _ in range(30):
-            if ready(guide_url, web_url):
+            if ready(web_url) and guide_ready(guide_url):
                 break
             time.sleep(1)
         else:
             raise RuntimeError(
                 "收藏入口暂时无法连接，请检查 Docker Desktop 中的 guide 服务。"
             )
-    ticket = sign(launcher_key(ROOT / ".local"), "launch", int(time.time()) + 120)
-    open_personal(guide_url, ticket)
-    print("已在默认浏览器打开收藏库。")
+    open_personal(web_url, guide_url, ticket)
+    print("已在默认浏览器打开 Karakeep 收藏库。")
 
 
 if __name__ == "__main__":

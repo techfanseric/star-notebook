@@ -8,14 +8,14 @@ import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from . import guide_actions as actions
-from . import local, magpie
+from . import local, magpie, native_login
 from .guide_auth import local_key, sign, valid
 
 ASSETS = {
-    "/": ("index.html", "text/html; charset=utf-8"),
+    "/assist": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
@@ -70,6 +70,7 @@ class GuideServer(ThreadingHTTPServer):
         super().__init__(address, GuideHandler)
         self.hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         self.sync_job = SyncJob()
+        self.native_tickets = native_login.TicketStore()
 
 
 class GuideHandler(BaseHTTPRequestHandler):
@@ -101,6 +102,38 @@ class GuideHandler(BaseHTTPRequestHandler):
             "application/json; charset=utf-8",
         )
 
+    def send_redirect(self, location):
+        self.send_response(303)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+
+    def native_login(self):
+        query = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+        ticket = query.get("ticket", [""])[0]
+        if not self.server.native_tickets.consume(ticket, local_key()):
+            self.send_redirect(native_login.public_web_url() + "/signin")
+            return
+        try:
+            cookies = native_login.sign_in()
+        except native_login.NativeLoginError:
+            self.send_redirect(native_login.public_web_url() + "/signin")
+            return
+        self.send_response(303)
+        for cookie in cookies:
+            # Better Auth emits host-only cookies. Forwarding the complete
+            # attribute string preserves HttpOnly, SameSite and Max-Age.
+            self.send_header("Set-Cookie", cookie)
+        self.send_header(
+            "Location", native_login.public_web_url() + "/dashboard/bookmarks"
+        )
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+
     def body(self):
         if self.headers.get_content_type() != "application/json":
             raise RequestError(415, "请通过本机收藏入口提交。")
@@ -120,8 +153,23 @@ class GuideHandler(BaseHTTPRequestHandler):
         if host not in self.server.hosts:
             raise RequestError(403, "请从本机打开收藏入口。")
         path = urlsplit(self.path).path
-        if self.command == "GET" and path in ASSETS:
-            filename, kind = ASSETS[path]
+        query = parse_qs(urlsplit(self.path).query)
+        if self.command == "GET" and path == "/native-login":
+            self.native_login()
+            return
+        if self.command == "GET" and path == "/" and query.get("demo") != ["1"]:
+            # Preserve old Finder/bookmark links while making Karakeep the
+            # canonical interface. Existing native cookies continue through
+            # this redirect, and unauthenticated browsers land at sign-in when
+            # Karakeep checks the dashboard.
+            self.send_redirect(native_login.public_web_url() + "/dashboard/bookmarks")
+            return
+        if self.command == "GET" and (
+            path in ASSETS or (path == "/" and query.get("demo") == ["1"])
+        ):
+            filename, kind = ASSETS.get(
+                path, ("index.html", "text/html; charset=utf-8")
+            )
             self.send_payload(
                 200, (local.ROOT / "onboarding" / filename).read_bytes(), kind
             )

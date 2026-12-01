@@ -16,7 +16,7 @@ PY
 ./bin/model-prepare
 docker compose up -d --build
 ./bin/notebook init >/dev/null
-echo '收藏库已启动。在 Finder 中双击「打开我的收藏」即可使用。'
+echo 'Karakeep 已启动。在 Finder 中双击「打开我的收藏」即可打开原生收藏库。'
 if command -v node >/dev/null && command -v npm >/dev/null; then
     ./bin/mcp-prepare || echo '网页收藏库已就绪。AI 客户端连接组件稍后可用 bin/mcp-prepare 重试。' >&2
 fi

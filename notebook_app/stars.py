@@ -18,7 +18,6 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-
 API = "https://api.github.com"
 API_VERSION = "2026-03-10"
 PAGE_SIZE = 100
@@ -32,6 +31,11 @@ def ensure_schema(db: sqlite3.Connection) -> None:
         private INTEGER NOT NULL, PRIMARY KEY(account, repo_id))""")
     db.execute("CREATE INDEX IF NOT EXISTS stars_repo_id ON stars(repo_id)")
     db.execute("CREATE INDEX IF NOT EXISTS stars_bookmark_id ON stars(bookmark_id)")
+    # Descriptions are local search metadata.  Older profiles predate this
+    # column, so add it in place without touching Karakeep bookmark content.
+    columns = {row[1] for row in db.execute("PRAGMA table_info(stars)")}
+    if "description" not in columns:
+        db.execute("ALTER TABLE stars ADD COLUMN description TEXT NOT NULL DEFAULT ''")
     db.execute("""CREATE TABLE IF NOT EXISTS star_pages (
         account TEXT NOT NULL, mode TEXT NOT NULL, page INTEGER NOT NULL,
         etag TEXT NOT NULL, next_page INTEGER, items TEXT NOT NULL,
@@ -97,7 +101,7 @@ def _next_page(link, current):
 def _compact(edge):
     repo = edge["repo"]
     if not isinstance(repo["id"], int) or not isinstance(repo["private"], bool):
-        raise ValueError("GitHub returned invalid repository metadata")
+        raise TypeError("GitHub returned invalid repository metadata")
     name = repo["full_name"]
     url = repo["html_url"]
     if (
@@ -112,6 +116,7 @@ def _compact(edge):
         "private": repo["private"],
         "default_branch": repo["default_branch"],
         "starred_at": edge["starred_at"],
+        "description": repo.get("description") if isinstance(repo.get("description"), str) else "",
     }
 
 
@@ -134,11 +139,19 @@ def _read_pages(db, account, token, mode):
                 "direction": "desc",
             }
         )
+        # A cached page created before descriptions were retained cannot be
+        # used for local repository search.  Re-fetch it once without ETag.
+        stale_cache = False
+        if cached:
+            try:
+                stale_cache = any("description" not in item for item in json.loads(cached[2]))
+            except (TypeError, ValueError, RecursionError):
+                stale_cache = True
         status, headers, entries = _github(
             endpoint + "?" + params,
             token,
             media="application/vnd.github.star+json",
-            etag=cached[0] if cached else None,
+            etag=cached[0] if cached and not stale_cache else None,
         )
         if status == 304 and cached:
             etag, following, encoded = cached
@@ -322,10 +335,10 @@ def sync(
                     ),
                 )
             db.execute(
-                """INSERT INTO stars(account,repo_id,full_name,bookmark_id,active,default_branch,url,starred_at,private)
-                          VALUES(:account,:repo_id,:full_name,:bookmark_id,1,:default_branch,:url,:starred_at,:private)
+                """INSERT INTO stars(account,repo_id,full_name,bookmark_id,active,default_branch,url,starred_at,private,description)
+                          VALUES(:account,:repo_id,:full_name,:bookmark_id,1,:default_branch,:url,:starred_at,:private,:description)
                           ON CONFLICT(account,repo_id) DO UPDATE SET full_name=excluded.full_name,bookmark_id=excluded.bookmark_id,active=1,
-                          default_branch=excluded.default_branch,url=excluded.url,starred_at=excluded.starred_at,private=excluded.private""",
+                          default_branch=excluded.default_branch,url=excluded.url,starred_at=excluded.starred_at,private=excluded.private,description=excluded.description""",
                 {**item, "account": account, "bookmark_id": bookmark_id},
             )
         for repo_id, (_, _, _, active, private) in existing.items():

@@ -56,7 +56,9 @@ class GuideHTTPTests(unittest.TestCase):
             conn.close()
 
     def test_public_can_search_demo_but_cannot_read_or_change_personal(self):
-        self.assertEqual(self.request("/")[0], 200)
+        self.assertEqual(self.request("/")[0], 303)
+        self.assertEqual(self.request("/?demo=1")[0], 200)
+        self.assertEqual(self.request("/assist")[0], 200)
         self.assertFalse(self.request("/api/state")[1]["personal"])
         with patch.object(
             guide.actions, "search", return_value={"items": []}

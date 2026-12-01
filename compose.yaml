@@ -81,11 +81,30 @@ services:
     environment:
       NOTEBOOK_DATA: /state
       NOTEBOOK_INTERNAL_URL: http://web:3000
+      NOTEBOOK_PUBLIC_URL: http://127.0.0.1:${WEB_PORT:-13871}
       GUIDE_PORT: ${GUIDE_PORT:-13872}
       GUIDE_BIND: 0.0.0.0
       NOTEBOOK_MAGPIE_URL: http://host.docker.internal:${MAGPIE_PORT:-3425}
       PYTHONDONTWRITEBYTECODE: '1'
     command: ['python','-u','-m','notebook_app.guide']
+  native-questions:
+    image: python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+    restart: unless-stopped
+    init: true
+    depends_on:
+      web:
+        condition: service_healthy
+    working_dir: /app
+    volumes:
+      - ./notebook_app:/app/notebook_app:ro
+      - ./.local:/state
+    environment:
+      NOTEBOOK_DATA: /state
+      NOTEBOOK_INTERNAL_URL: http://web:3000
+      NOTEBOOK_MAGPIE_URL: http://host.docker.internal:${MAGPIE_PORT:-3425}
+      NATIVE_QUESTIONS_INTERVAL: '5'
+      PYTHONDONTWRITEBYTECODE: '1'
+    command: ['python','-u','-m','notebook_app.native_questions']
 volumes:
   data:
   index:

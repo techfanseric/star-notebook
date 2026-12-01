@@ -6,7 +6,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from . import guide_actions
+from . import guide_actions, repo_search
 
 APP_ID = "magpie-star-notebook"
 MAX_REPLY_BYTES = 1024 * 1024
@@ -16,6 +16,7 @@ INSTRUCTIONS = (
     "请用中文直接回答，只陈述这些资料支持的事实，每项结论附上对应的编号，如 [1]。"
     "先判断每条资料是否直接回答问题，忽略仅有关键词相似的无关内容。"
     "针对具体软件或项目的问题，只引用能证明该软件或项目支持结论的资料，勿把其他产品或通用示例的描述套用到它上面。"
+    "推荐仓库只列出直接满足问题中主要能力的资料，不能因为关键词重合就列入。资料不足时只列出能够核对的仓库，并明确说明资料不足。"
     "只引用下面提供的编号。资料不足时明确说缺了什么，不猜测。无需复制网址。"
     "用纯文本，尽量在三句话内说清楚。"
 )
@@ -129,6 +130,89 @@ def _answer_text(reply):
     return text
 
 
+QUERY_EXPANSION_INSTRUCTIONS = (
+    "You turn a user's collection question into a compact English repository search query. "
+    "Return only a JSON object with a terms array containing at most eight short English "
+    "keywords or phrases. Include product capabilities and technical concepts, and omit "
+    "generic words. Do not answer the question and do not include repository facts."
+)
+
+
+def _search_terms(reply):
+    """Parse the model's JSON-only query expansion without trusting free text."""
+    try:
+        content = reply.get("choices", [])[0].get("message", {}).get("content", "")
+    except (AttributeError, IndexError, TypeError):
+        return []
+    if isinstance(content, list):
+        content = "\n".join(
+            part.get("text", "")
+            for part in content
+            if isinstance(part, dict) and isinstance(part.get("text"), str)
+        )
+    if not isinstance(content, str):
+        return []
+    content = re.sub(
+        r"<think\b[^>]*>.*?(?:</think\s*>|$)",
+        "",
+        content,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    content = content.strip()
+    if content.startswith("```"):
+        content = re.sub(
+            r"^```(?:json)?\s*|\s*```$",
+            "",
+            content,
+            flags=re.IGNORECASE | re.DOTALL,
+        ).strip()
+    try:
+        data = json.loads(content)
+    except (ValueError, RecursionError):
+        # Reasoning-capable gateways can truncate a JSON-only answer at the
+        # token limit.  Recover quoted terms from the terms array while
+        # ignoring any surrounding prose.
+        match = re.search(
+            r'"terms"\s*:\s*\[(.*?)(?:\]|$)',
+            content,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        if not match:
+            return []
+        data = {"terms": re.findall(r'"([^"\\]*(?:\\.[^"\\]*)*)"', match.group(1))}
+    raw = data.get("terms") if isinstance(data, dict) else None
+    if not isinstance(raw, list):
+        return []
+    terms = []
+    for term in raw:
+        if not isinstance(term, str):
+            continue
+        term = " ".join(term.split())[:100]
+        if not term or not re.search(r"[A-Za-z]", term):
+            continue
+        if term.lower() not in {existing.lower() for existing in terms}:
+            terms.append(term)
+        if len(terms) == 8:
+            break
+    return terms
+
+
+def _expand_search(selected, question):
+    response = _request(
+        "/v1/chat/completions",
+        {
+            "model": selected,
+            "messages": [
+                {"role": "system", "content": QUERY_EXPANSION_INSTRUCTIONS},
+                {"role": "user", "content": question},
+            ],
+            "stream": False,
+            "max_tokens": 512,
+        },
+    )
+    return _search_terms(response)
+
+
 def answer(scope, kind, query, model):
     if scope not in ("demo", "personal") or kind not in ("search", "digest"):
         raise ValueError("请选择当前收藏库的搜索结果或项目更新。")
@@ -148,7 +232,7 @@ def answer(scope, kind, query, model):
         if kind == "search"
         else guide_actions.recent_digest(scope)
     )
-    sources = [
+    base_sources = [
         {
             "title": row["title"][:180],
             "excerpt": row["excerpt"][:800],
@@ -156,7 +240,8 @@ def answer(scope, kind, query, model):
         }
         for row in matches["items"][:4]
     ]
-    if not sources:
+    has_star_catalogue = kind == "search" and scope == "personal" and repo_search.has_repositories(scope)
+    if not base_sources and not has_star_catalogue:
         return {"answer": "当前收藏库没有可供回答的资料。", "sources": [], "model": ""}
     available = catalog()
     selected = model or available["default"]
@@ -164,6 +249,16 @@ def answer(scope, kind, query, model):
         raise RuntimeError("Magpie 尚无启用的模型，请先在 Magpie 添加一个。")
     if selected not in {entry["id"] for entry in available["models"]}:
         raise ValueError("这个模型已不在 Magpie 目录中，请重新选择。")
+    sources = base_sources
+    if has_star_catalogue:
+        # The expansion request contains only the user's question. Repository
+        # metadata is read locally before at most three direct matches are sent
+        # below. Do not pad this shortlist with generic bookmark results.
+        terms = _expand_search(selected, question)
+        repository_sources = repo_search.search(scope, terms, limit=3)
+        sources = repository_sources[:3] or base_sources
+    if not sources:
+        return {"answer": "当前收藏库没有可供回答的资料。", "sources": [], "model": ""}
     evidence = [
         {"id": i, "title": row["title"], "excerpt": row["excerpt"]}
         for i, row in enumerate(sources, 1)
