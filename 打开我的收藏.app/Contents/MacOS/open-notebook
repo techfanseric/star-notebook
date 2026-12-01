@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+show_error() {
+    /usr/bin/osascript - "$1" >/dev/null <<'APPLESCRIPT'
+on run args
+    activate
+    display alert "无法打开我的收藏" message (item 1 of args) as warning buttons {"好"} default button "好"
+end run
+APPLESCRIPT
+}
+
+if ! cd "$(dirname "$0")/../../.." || [ ! -f notebook_app/launcher.py ]; then
+    show_error '请将「打开我的收藏」放回 star-notebook 文件夹，再双击打开。'
+    exit 1
+fi
+export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH:/Applications/Docker.app/Contents/Resources/bin"
+if ! command -v python3 >/dev/null; then
+    show_error '请安装 Python 3，然后再次打开收藏库。'
+    exit 1
+fi
+if ! reason=$(python3 -m notebook_app.launcher 2>&1 >/dev/null); then
+    show_error "${reason:-请检查 Docker Desktop 是否已启动，然后再次打开收藏库。}"
+    exit 1
+fi

@@ -5,15 +5,15 @@ import fcntl
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import sqlite3
 import tempfile
 import time
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
-from urllib.request import build_opener, ProxyHandler, Request
+from urllib.request import ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("NOTEBOOK_DATA", ROOT / ".local"))
@@ -50,9 +50,9 @@ def profile_dir(name):
 
 
 @contextlib.contextmanager
-def exclusive(path):
+def exclusive(path, *, wait=True):
     with (path / "operation.lock").open("a") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
         yield
 
 
@@ -214,17 +214,21 @@ def recover_text(client, title, url, text):
         query["cursor"] = cursor
 
 
+def save_link(client, url, title=None):
+    public_url(url)
+    payload = {"type": "link", "url": url, "source": "api"}
+    if title is not None:
+        payload["title"] = title
+    return client.request("POST", "/bookmarks", payload)["id"]
+
+
 def save_item(db, client, title, url, text=None):
-    if url:
-        public_url(url)
     if not text:
         if not url:
             raise ValueError("请提供内容或网页链接")
-        return client.request(
-            "POST",
-            "/bookmarks",
-            {"type": "link", "url": url, "title": title, "source": "api"},
-        )["id"]
+        return save_link(client, url, title)
+    if url:
+        public_url(url)
     fingerprint = hashlib.sha256(
         json.dumps([title, url, text], ensure_ascii=False).encode()
     ).hexdigest()

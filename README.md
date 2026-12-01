@@ -2,25 +2,27 @@
 
 本地运行的个人收藏助手。Karakeep 负责网页剪藏、收藏管理和搜索。Star Notebook 同步 GitHub Stars，跟踪指定仓库的 Release 与 README，并将带出处的更新摘要写回 Karakeep。中文语义检索使用本地多语言 E5 模型。
 
-## 开始使用
+## 在这台 Mac 上开始
 
-需要 Docker Compose、Python 3.12 以上、Node.js 22 以上及 npm。已在 macOS arm64 与 Docker Desktop 验证。第一次启动需要联网下载镜像、模型及固定版本的官方 MCP。模型与分词器合计约 135 MB。
+**先看看效果。** 打开演示页，点「试搜」。默认的中文问题会找出 SQLite 的英文备份文档。点「查看项目更新摘要」能读到最近的发行记录和原文。[打开演示收藏](http://127.0.0.1:13872/?demo=1)
+
+**用自己的收藏。** 打开访达，按 ⇧⌘H 进入个人主目录，在 `star-notebook` 文件夹双击「打开我的收藏.app」。浏览器会打开个人收藏页。下次可直接用同一浏览器的书签进入。
+
+- 粘贴 GitHub 个人主页，点「开始同步」。公开 Stars 会每小时更新，首次同步期间可以继续使用页面。
+- 粘贴网页地址，点「收藏网页」。网页完成索引后，可用中文在页面顶部搜回来。
+- 点击「查看项目更新摘要」，展开「关注 GitHub 项目」，粘贴仓库链接关注后续发行和 README 更新。
+
+## 安装和命令行入口
+
+本次部署的演示数据已经就绪。新电脑需要 Docker Compose、Python 3.12 以上。连接 AI 客户端时还需 Node.js 22 以上及 npm。第一次启动需要联网下载镜像和模型，模型与分词器合计约 135 MB。已在 macOS arm64 与 Docker Desktop 验证。
 
 ```sh
 cd ~/star-notebook
 bin/start
-bin/notebook status
+bin/demo
 ```
 
-在浏览器打开 [本地收藏库](http://127.0.0.1:13871)。个人账号的登录邮箱和随机密码存放在 `.local/personal/login.json`。在 Mac 上可用 `open -e .local/personal/login.json` 查看。`personal` 存自己的收藏，`demo` 是演示账号。要看本次实测的收藏和摘要，请用 `.local/demo/login.json` 登录。账号凭据由首次初始化生成，重复启动会复用原账号和数据。
-
-新安装可以运行 `bin/demo` 生成公开样本。在本次部署中，演示库已有公开 Stars、真实浏览器选区、跨语种搜索样本和项目更新摘要。以下查询可以直接试。
-
-```sh
-bin/notebook --profile demo search '以后再次找到仓库' --mode fts
-bin/notebook --profile demo search 'SQLite 数据库的在线备份方法'
-bin/notebook --profile demo digest --all --limit 3
-```
+`bin/demo` 只用于生成公开演示样本。默认的 `personal` 资料库存自己的内容。要使用 Karakeep 的完整管理界面或浏览器扩展，个人账号的邮箱和密码保存在 `.local/personal/login.json`，演示账号在 `.local/demo/login.json`。本机快捷入口仅向解锁的浏览器提供个人资料，授权有效期为 30 天，过期后再次双击即可。[Karakeep 完整管理界面](http://127.0.0.1:13871)
 
 ## 同步自己的 Stars
 
@@ -78,7 +80,7 @@ Karakeep 网页和官方 MCP 都能搜索 **关注项目更新摘要 · Star Not
 
 ## 运行、维护与数据位置
 
-- `docker compose ps` 查看五个服务。`docker compose stop` 暂停，`bin/start` 恢复。后台任务需要 Docker 正在运行。仅 Web 服务绑定本机 `127.0.0.1`。
+- `docker compose ps` 查看六个服务。`docker compose stop` 暂停，`bin/start` 恢复。后台任务需要 Docker 正在运行。快捷入口和 Karakeep 管理界面均绑定本机 `127.0.0.1`。
 - `.env` 保存本地监听端口和服务密钥，`.local/<profile>/` 保存登录信息、API 密钥、SQLite 同步状态及最近一次后台结果。Karakeep 正文、附件及搜索索引位于 Compose 的 `data` 和 `index` 命名卷中。备份时停止相关服务，同时保留这两个卷、`.local/` 和 `.env`。
 - Git 跟踪源码、配置、依赖锁与测试。模型文件、个人数据、密钥、第三方 npm 安装目录均已忽略。更换模型或向量维数需要重建向量索引。
 - 在仓库根目录运行 `python3 -m unittest discover -s tests -v` 做针对性回归，`bin/model-check` 核对本地模型服务、鉴权和跨语种排序。Hugging Face 下载受限时可以先运行 `bin/model-prepare --source modelscope`，文件会按同一 SHA-256 校验。

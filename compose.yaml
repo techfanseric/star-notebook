@@ -64,6 +64,27 @@ services:
       NOTEBOOK_INTERNAL_URL: http://web:3000
       PYTHONDONTWRITEBYTECODE: '1'
     command: ['python','-u','-m','notebook_app.worker']
+  guide:
+    image: python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+    restart: unless-stopped
+    init: true
+    depends_on:
+      web:
+        condition: service_healthy
+    working_dir: /app
+    ports:
+      - '127.0.0.1:${GUIDE_PORT:-13872}:8090'
+    volumes:
+      - ./notebook_app:/app/notebook_app:ro
+      - ./onboarding:/app/onboarding:ro
+      - ./.local:/state
+    environment:
+      NOTEBOOK_DATA: /state
+      NOTEBOOK_INTERNAL_URL: http://web:3000
+      GUIDE_PORT: ${GUIDE_PORT:-13872}
+      GUIDE_BIND: 0.0.0.0
+      PYTHONDONTWRITEBYTECODE: '1'
+    command: ['python','-u','-m','notebook_app.guide']
 volumes:
   data:
   index:

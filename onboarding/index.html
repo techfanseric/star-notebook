@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>收藏手记 · Star Notebook</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="bookmark" aria-hidden="true"></span>收藏手记</div>
+    <nav aria-label="选择收藏库">
+      <button id="demo-tab" class="scope" aria-pressed="false" disabled>演示收藏</button>
+      <button id="personal-tab" class="scope" aria-pressed="false" disabled>我的收藏</button>
+    </nav>
+  </header>
+  <main>
+    <noscript><p>请启用 JavaScript 后使用收藏手记。</p></noscript>
+    <div id="notice" role="status" class="message"></div>
+    <button type="button" id="retry" class="secondary" hidden>重新连接</button>
+    <section id="locked" hidden aria-labelledby="locked-title">
+      <h1 id="locked-title">打开我的收藏</h1>
+      <p>打开“访达”，按 <kbd>⇧⌘H</kbd> 进入个人主目录。在 <strong>star-notebook</strong> 文件夹，双击 <strong>打开我的收藏.app</strong>。</p>
+      <p>浏览器会打开个人收藏页，之后可以输入 GitHub 用户名同步 Stars，或粘贴网址保存网页。</p>
+      <button type="button" id="return-demo" class="secondary">先试试演示收藏</button>
+    </section>
+    <section id="workspace" hidden aria-labelledby="workspace-title">
+      <h1 id="workspace-title">搜一搜演示收藏</h1>
+      <p class="intro" id="intro"></p>
+      <form id="search-form" class="search-line" role="search">
+        <label class="sr-only" for="query">搜索收藏</label>
+        <span class="magnifier" aria-hidden="true"></span>
+        <input id="query" type="search" maxlength="500" placeholder="输入项目名、关键词或一句描述" required>
+        <button id="search-button" type="submit" class="primary">搜索</button>
+      </form>
+      <button type="button" id="show-digest" class="quiet">查看项目更新摘要 <span aria-hidden="true">→</span></button>
+      <section id="results" aria-labelledby="results-heading" hidden>
+        <h2 id="results-heading" tabindex="-1"></h2>
+        <p id="read-status" class="message" role="status"></p>
+        <details id="watch" hidden>
+          <summary>关注 GitHub 项目</summary>
+          <form id="watch-form" class="action-line">
+            <label for="project" class="sr-only">GitHub 仓库名或项目链接</label>
+            <input id="project" type="text" maxlength="400" placeholder="owner/repo 或 GitHub 项目链接" autocapitalize="none" spellcheck="false" required>
+            <button type="submit" class="secondary">关注项目</button>
+          </form>
+          <p id="watch-status" class="message" role="status"></p>
+        </details>
+        <ul id="items" class="results-list"></ul>
+      </section>
+      <section id="personal-actions" hidden aria-label="添加个人收藏">
+        <div class="action">
+          <h2>同步 GitHub Stars</h2>
+          <p class="muted">填入 GitHub 用户名或个人主页链接，已加星的公开仓库会每小时同步。</p>
+          <form id="sync-form" class="action-line">
+            <label for="username" class="sr-only">GitHub 用户名或个人主页链接</label>
+            <input id="username" type="text" placeholder="用户名或 github.com 上的个人主页" maxlength="256" autocapitalize="none" spellcheck="false" required>
+            <button type="submit" class="secondary">开始同步</button>
+          </form>
+          <p id="sync-status" role="status" class="message"></p>
+          <p id="accounts" class="muted small"></p>
+        </div>
+        <div class="action">
+          <h2>保存网页</h2>
+          <form id="clip-form" class="action-line">
+            <label for="url" class="sr-only">网页链接</label>
+            <input id="url" type="url" maxlength="4096" placeholder="粘贴网页链接" autocomplete="url" required>
+            <button type="submit" class="secondary">收藏网页</button>
+          </form>
+          <p id="clip-status" class="message" role="status"></p>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
