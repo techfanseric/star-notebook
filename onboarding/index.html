@@ -33,7 +33,7 @@
         <label class="sr-only" for="query">搜索收藏</label>
         <span class="magnifier" aria-hidden="true"></span>
         <input id="query" type="search" maxlength="500" placeholder="输入项目名、关键词或一句描述" required>
-        <button id="search-button" type="submit" class="primary">搜索</button>
+        <button id="search-button" type="submit" class="primary">查找并回答</button>
       </form>
       <button type="button" id="show-digest" class="quiet">查看项目更新摘要 <span aria-hidden="true">→</span></button>
       <section id="results" aria-labelledby="results-heading" hidden>
@@ -48,11 +48,14 @@
           </form>
           <p id="watch-status" class="message" role="status"></p>
         </details>
-        <section id="magpie" aria-label="Magpie 助手" hidden>
-          <div class="magpie-controls">
-            <button id="ask-magpie" type="button" class="secondary" aria-describedby="magpie-hint" disabled>问 Magpie</button>
-            <label for="magpie-model" class="small muted">使用模型</label>
-            <select id="magpie-model" disabled></select>
+        <section id="magpie" aria-labelledby="answer-heading" hidden>
+          <div class="answer-head">
+            <h2 id="answer-heading">答案</h2>
+            <div class="magpie-controls">
+              <label for="magpie-model" class="small muted">模型</label>
+              <select id="magpie-model" disabled></select>
+              <button id="ask-magpie" type="button" class="quiet" aria-describedby="magpie-hint" disabled>重新生成</button>
+            </div>
           </div>
           <p id="magpie-hint" class="small muted"></p>
           <p id="magpie-status" class="message" role="status"></p>
@@ -64,7 +67,10 @@
             <ol id="magpie-sources" aria-labelledby="magpie-sources-title"></ol>
           </div>
         </section>
-        <ul id="items" class="results-list"></ul>
+        <details id="related">
+          <summary>查看相关收藏 <span id="related-count"></span></summary>
+          <ul id="items" class="results-list"></ul>
+        </details>
       </section>
       <section id="personal-actions" hidden aria-label="添加个人收藏">
         <div class="action">

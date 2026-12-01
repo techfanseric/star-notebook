@@ -54,13 +54,15 @@ input::placeholder { color: #607067; }
 #watch { margin: .85rem 0 1.25rem; }
 #watch summary { width: fit-content; color: var(--green); cursor: pointer; padding: .5rem 0; }
 #watch .action-line { margin-top: .4rem; }
-#magpie { margin: 1rem 0 .4rem; padding: 1rem; border-left: 3px solid #93ab95; background: #f0f3ea; }
-.magpie-controls { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+#magpie { margin: 1.1rem 0 .8rem; padding: 1.35rem 1.45rem 1.25rem; border: 1px solid #9caf9a; border-left: 5px solid var(--green); border-radius: .55rem; background: #f0f3ea; }
+.answer-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.answer-head h2 { font-size: 1.35rem; }
+.magpie-controls { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
 #magpie-model { font: inherit; font-size: .88rem; color: var(--ink); background: #fffefa; border: 1px solid #a6b3a5; border-radius: .3rem; max-width: 100%; min-height: 44px; padding: .4rem; }
 #magpie-hint { margin-top: .6rem; overflow-wrap: anywhere; }
 #magpie .message { font-size: .9rem; }
 #magpie-author { margin: .85rem 0 .35rem; }
-#magpie-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#magpie-text { margin-top: .8rem; font-size: 1.12rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 #magpie-sources-title { margin-top: .85rem; }
 #magpie-sources { padding-left: 1.75rem; margin: .2rem 0 0; font-size: .9rem; overflow-wrap: anywhere; }
 #magpie-sources:empty { display: none; }
@@ -83,6 +85,9 @@ input::placeholder { color: #607067; }
 .action-line { display: flex; align-items: stretch; gap: .65rem; margin-top: 1rem; }
 #locked p { margin: 1rem 0; max-width: 35rem; }
 #locked button { margin-top: .6rem; }
+#related { margin-top: 1.1rem; border-top: 1px solid var(--line); }
+#related summary { color: var(--green); cursor: pointer; padding: .85rem 0 .55rem; font-size: .92rem; }
+#related-count { color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @media (max-width: 36rem) {
   body { padding: 0 1.1rem; }
@@ -95,6 +100,8 @@ input::placeholder { color: #607067; }
   .magnifier { display: none; }
   .search-line input { padding-left: .43rem; }
   .primary, .secondary { padding-inline: .8rem; }
+  #magpie { padding: 1.1rem; }
+  .answer-head { align-items: flex-start; flex-direction: column; gap: .6rem; }
 }
 @media (max-width: 23rem) {
   .action-line { flex-wrap: wrap; }

@@ -91,6 +91,30 @@ class GuideActionsTests(unittest.TestCase):
         )
         self.assertEqual(rows[1]["url"], "")
 
+    def test_named_repository_is_promoted_before_pending_embeddings(self):
+        client = self.enterContext(patch.object(local, "Client"))
+        client.return_value.search.side_effect = [
+            [
+                {
+                    "id": "other",
+                    "title": "unrelated",
+                    "content": {"url": "https://github.com/other/repo"},
+                }
+            ],
+            [
+                {
+                    "id": "target",
+                    "title": "m-bain/whisperX",
+                    "content": {
+                        "url": "https://github.com/m-bain/whisperX",
+                        "description": "word timestamps",
+                    },
+                }
+            ],
+        ]
+        rows = guide.search("demo", "WhisperX 能做什么？")["items"]
+        self.assertEqual(rows[0]["title"], "m-bain/whisperX")
+
     def test_github_homepage_or_login_only(self):
         for value in (
             "Octo-Cat",

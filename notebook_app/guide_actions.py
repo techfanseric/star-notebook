@@ -70,8 +70,33 @@ def search(scope, query):
     folder = _folder(scope)
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 500:
         raise ValueError("请输入 1 到 500 个字的搜索词。")
+    client = local.Client(folder)
+    clean_query = query.strip()
     try:
-        bookmarks = local.Client(folder).search(query.strip(), mode="hybrid", limit=8)
+        bookmarks = client.search(clean_query, mode="hybrid", limit=8)
+        # A named repository is a strong signal. Hybrid search can temporarily
+        # rank unrelated pending embeddings ahead of it, so promote exact name
+        # matches from FTS before sending the shortlist to the answer model.
+        named = sorted(
+            set(re.findall(r"[A-Za-z][A-Za-z0-9_.-]{3,}", clean_query)),
+            key=len,
+            reverse=True,
+        )
+        promoted = []
+        seen = set()
+        for token in named[:6]:
+            for bookmark in client.search(token, mode="fts", limit=8):
+                content = bookmark.get("content") or {}
+                title = str(bookmark.get("title") or content.get("title") or "")
+                url = str(content.get("url") or content.get("sourceUrl") or "")
+                haystack = f"{title} {url}".lower()
+                if token.lower() in haystack and bookmark.get("id") not in seen:
+                    seen.add(bookmark["id"])
+                    promoted.append(bookmark)
+        bookmarks = promoted + [
+            bookmark for bookmark in bookmarks if bookmark.get("id") not in seen
+        ]
+        bookmarks = bookmarks[:8]
     except (URLError, ConnectionError, TimeoutError) as exc:
         raise RuntimeError("暂时无法检索收藏，请稍后再试。") from exc
     items = []
