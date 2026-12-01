@@ -1,0 +1,86 @@
+# Star Notebook
+
+本地运行的个人收藏助手。Karakeep 负责网页剪藏、收藏管理和搜索。Star Notebook 同步 GitHub Stars，跟踪指定仓库的 Release 与 README，并将带出处的更新摘要写回 Karakeep。中文语义检索使用本地多语言 E5 模型。
+
+## 开始使用
+
+需要 Docker Compose、Python 3.12 以上、Node.js 22 以上及 npm。已在 macOS arm64 与 Docker Desktop 验证。第一次启动需要联网下载镜像、模型及固定版本的官方 MCP。模型与分词器合计约 135 MB。
+
+```sh
+cd ~/star-notebook
+bin/start
+bin/notebook status
+```
+
+在浏览器打开 [本地收藏库](http://127.0.0.1:13871)。个人账号的登录邮箱和随机密码存放在 `.local/personal/login.json`。在 Mac 上可用 `open -e .local/personal/login.json` 查看。`personal` 存自己的收藏，`demo` 是演示账号。要看本次实测的收藏和摘要，请用 `.local/demo/login.json` 登录。账号凭据由首次初始化生成，重复启动会复用原账号和数据。
+
+新安装可以运行 `bin/demo` 生成公开样本。在本次部署中，演示库已有公开 Stars、真实浏览器选区、跨语种搜索样本和项目更新摘要。以下查询可以直接试。
+
+```sh
+bin/notebook --profile demo search '以后再次找到仓库' --mode fts
+bin/notebook --profile demo search 'SQLite 数据库的在线备份方法'
+bin/notebook --profile demo digest --all --limit 3
+```
+
+## 同步自己的 Stars
+
+将 `YOUR_GITHUB_LOGIN` 换成自己的 GitHub 用户名。首次同步读取所有分页，后续会使用每页的 ETag，保留仓库数值 ID 与书签 ID 的对应关系。同步进度和个人笔记独立保存。
+
+```sh
+bin/notebook sync YOUR_GITHUB_LOGIN
+bin/notebook status
+```
+
+成功的 `sync` 会登记每小时同步。`sync YOUR_GITHUB_LOGIN --once` 只运行本次，`unschedule YOUR_GITHUB_LOGIN` 停止此账号的自动同步。公开 Stars 支持匿名访问。加 `--public` 可在已配置令牌的资料库中显式选择匿名访问。授权自己的私有资源时，用 `bin/notebook set-token` 隐藏输入 GitHub 只读令牌，再同步令牌所属用户。凭据保存到当前资料库的 `.local` 目录。单次任务也可设置 `GITHUB_TOKEN` 并使用 `--once`。令牌需要读取 Stars 及希望读取的仓库内容的权限。[GitHub Stars 接口](https://docs.github.com/en/rest/activity/starring#list-repositories-starred-by-the-authenticated-user)
+
+取消 Star 会更新本地关注状态并保留书签。仓库改名会修正已有书签的 URL。遇到无法访问的仓库，记录保留为待核实。用户若在收藏库中手动删除一个仍加星的仓库，下次同步将重新建立链接。之前手写的笔记需要从备份恢复。
+
+## 剪藏与检索
+
+在浏览器安装 Karakeep 官方扩展，将服务器设为本机地址。选中文字，右键选择 **Add to Karakeep**，稍后可按段落里的词搜回原文和原网页链接。点击扩展图标可以收藏整页。服务端抓取使用独立 Chromium，登录可见页面可使用浏览器选区保留当时看到的文字。[扩展配置和实测步骤](capture/README.md)
+
+程序化保存和检索也可通过 CLI 完成。
+
+```sh
+bin/notebook clip https://sqlite.org/backup.html --title 'SQLite 在线备份'
+bin/notebook search '数据库备份' --mode hybrid --limit 10
+bin/notebook read BOOKMARK_ID
+```
+
+`fts` 用于原句、项目名或标识符，`semantic` 用本地向量找含义接近的资料，`hybrid` 合并两种结果。`read` 返回的 `nextCursor` 可传给 `read BOOKMARK_ID --cursor CURSOR`。索引异步更新。当前语义模型最多编码每条记录的前 512 个词元，长文章可另存关键选区。宽泛问题可能把相似或无关条目排在前面，回答时应核对返回的原文和链接。[E5 模型](https://huggingface.co/intfloat/multilingual-e5-small)
+
+## 关注项目与更新摘要
+
+```sh
+bin/notebook watch karakeep-app/karakeep --history
+bin/notebook refresh
+bin/notebook digest
+bin/notebook digest --mark-read --limit 5
+```
+
+`watch` 建立基线。首次加 `--history` 会收录最近三条正式发行，默认从当前状态开始。`unwatch OWNER/REPO` 停止追踪并保留历史。服务运行期间后台每小时轮询已关注项目。手动 `refresh` 可以立即刷新。变更摘要包含发行说明摘录、主题提示或 README 增删片段，并附原文链接。摘要在本地生成，英文发行说明的摘录保留英语。两次轮询之间发生又撤回的 README 编辑无法从两个快照中还原。
+
+Karakeep 网页和官方 MCP 都能搜索 **关注项目更新摘要 · Star Notebook**。同一条书签更新最近 50 条变更，历史与已读状态另存 SQLite。后台发生限流或其他错误后可用 `bin/notebook status` 查看。恢复网络后运行 `refresh` 或等待下一轮。
+
+## AI 客户端
+
+在支持 stdio MCP 的客户端里添加以下命令，使用仓库的绝对路径。
+
+```text
+/path/to/star-notebook/bin/mcp
+```
+
+默认使用 `personal` 的只读凭据。指定环境变量 `NOTEBOOK_PROFILE=demo` 后即可从 AI 客户端查询演示库。可先通过 `search-bookmarks` 选择 `hybrid` 搜索，再调用 `get-bookmark-content` 查阅原文。MCP 程序及依赖由 `bin/mcp-prepare` 按锁文件安装在仓库内，启动时从本地读取。推理与索引在本机完成。连接云端 AI 客户端时，客户端选择读取的片段会进入其模型上下文。
+
+## 轻量试点
+
+字幕导入保留时间点，商品 CSV 导入已有标题、备注和链接，通勤清单按已知时长筛选。独立的企业试点账号可以导入获准使用的 TXT 或 Markdown，并与个人账号隔离。样例与操作命令见 [试点指南](examples/README.md)。
+
+## 运行、维护与数据位置
+
+- `docker compose ps` 查看五个服务。`docker compose stop` 暂停，`bin/start` 恢复。后台任务需要 Docker 正在运行。仅 Web 服务绑定本机 `127.0.0.1`。
+- `.env` 保存本地监听端口和服务密钥，`.local/<profile>/` 保存登录信息、API 密钥、SQLite 同步状态及最近一次后台结果。Karakeep 正文、附件及搜索索引位于 Compose 的 `data` 和 `index` 命名卷中。备份时停止相关服务，同时保留这两个卷、`.local/` 和 `.env`。
+- Git 跟踪源码、配置、依赖锁与测试。模型文件、个人数据、密钥、第三方 npm 安装目录均已忽略。更换模型或向量维数需要重建向量索引。
+- 在仓库根目录运行 `python3 -m unittest discover -s tests -v` 做针对性回归，`bin/model-check` 核对本地模型服务、鉴权和跨语种排序。Hugging Face 下载受限时可以先运行 `bin/model-prepare --source modelscope`，文件会按同一 SHA-256 校验。
+
+本期基于 Karakeep 0.35.0、官方 MCP 0.35.0、Meilisearch 1.55.0 与 INT8 multilingual-e5-small。[Karakeep 许可证](https://github.com/karakeep-app/karakeep/blob/v0.35.0/LICENSE) · [官方 MCP](https://docs.karakeep.com/integrations/mcp/) · [量化权重](https://huggingface.co/Xenova/multilingual-e5-small)

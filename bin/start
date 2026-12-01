@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+umask 077
+mkdir -p .local
+python3 - <<'PY'
+from pathlib import Path
+import secrets
+p=Path('.env')
+if not p.exists():
+    with p.open('x') as f:
+        for k in ('AUTH_SECRET','MEILI_KEY','EMBEDDING_KEY'):
+            f.write(k+'='+secrets.token_urlsafe(40)+'\n')
+        f.write('WEB_PORT=13871\n')
+PY
+./bin/model-prepare
+./bin/mcp-prepare
+docker compose up -d --build
+./bin/notebook init

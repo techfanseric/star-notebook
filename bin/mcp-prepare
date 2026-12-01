@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../mcp"
+if [ -f node_modules/@karakeep/mcp/dist/index.js ] && [ -f node_modules/.star-notebook-lock ] && cmp -s package-lock.json node_modules/.star-notebook-lock; then
+  exit 0
+fi
+npm ci --ignore-scripts --no-audit --no-fund
+cp package-lock.json node_modules/.star-notebook-lock

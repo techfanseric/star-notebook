@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+export NOTEBOOK_PROFILE=demo
+unset GITHUB_TOKEN
+./bin/notebook init
+./bin/notebook sync torvalds --once --public
+./bin/notebook clip https://sqlite.org/backup.html --title 'SQLite Online Backup' --text 'The VACUUM INTO command will make a vacuumed copy of a live SQLite database into a separate file.'
+./bin/notebook clip https://docs.python.org/3/library/zipfile.html --title 'ZIP archives' --text 'The ZIP file format is a common archive and compression standard.'
+./bin/notebook watch karakeep-app/karakeep --history
+./bin/notebook refresh karakeep-app/karakeep
+./bin/notebook digest --all --limit 1

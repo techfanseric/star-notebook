@@ -1,0 +1,6 @@
+{
+  "name": "star-notebook-mcp-host",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": { "@karakeep/mcp": "0.35.0" }
+}

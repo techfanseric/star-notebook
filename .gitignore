@@ -1,0 +1,10 @@
+.env
+.local/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+.ruff_cache/
+
+mcp/node_modules/
