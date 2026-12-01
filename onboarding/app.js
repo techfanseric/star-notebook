@@ -391,8 +391,9 @@ async function start() {
   }
   try {
     applyState(await api("state"));
-    const demoLink = new URLSearchParams(location.search).get("demo") === "1";
-    showScope(key || (state.personal && !demoLink) ? "personal" : "demo");
+    const view = new URLSearchParams(location.search);
+    const openPersonal = key || view.get("personal") === "1" || (state.personal && view.get("demo") !== "1");
+    showScope(openPersonal ? "personal" : "demo");
     if (unlockError) message("notice", unlockError, true);
   } catch (error) {
     message("notice", error.message, true);
