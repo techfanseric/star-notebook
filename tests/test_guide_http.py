@@ -78,6 +78,37 @@ class GuideHTTPTests(unittest.TestCase):
             self.request("/api/search", {"scope": "company-demo", "query": "x"})[0], 400
         )
 
+    def test_magpie_uses_the_authorized_library_and_requires_an_explicit_post(self):
+        sample = {"kind": "search", "query": "备份", "model": "example/model"}
+        with (
+            patch.object(
+                guide.magpie, "answer", return_value={"answer": "示例"}
+            ) as answer,
+            patch.object(guide.magpie, "catalog", return_value={"models": []}),
+        ):
+            self.assertEqual(self.request("/api/magpie/models"), (200, {"models": []}))
+            url = "/api/magpie/answer"
+            self.assertEqual(self.request(url)[0], 404)
+            self.assertEqual(self.request(url, dict(sample, scope="personal"))[0], 403)
+            self.assertEqual(
+                self.request(url, dict(sample, scope="company-demo"))[0], 400
+            )
+            self.assertEqual(
+                self.request(url, dict(sample, scope="demo"), Origin="http://other")[0],
+                403,
+            )
+            answer.assert_not_called()
+            self.assertEqual(self.request(url, dict(sample, scope="demo"))[0], 200)
+            answer.assert_called_once_with("demo", "search", "备份", "example/model")
+            _, session = self.request("/api/unlock", {"key": self.ticket})
+            self.assertEqual(
+                self.request(url, dict(sample, scope="personal"), session["session"])[
+                    0
+                ],
+                200,
+            )
+            answer.assert_called_with("personal", "search", "备份", "example/model")
+
     def test_personal_session_is_limited_by_key_host_origin_and_expiry(self):
         self.assertEqual(self.request("/api/state", Host="wrong.local:13872")[0], 403)
         self.assertEqual(

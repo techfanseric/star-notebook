@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from . import guide_actions as actions
-from . import local
+from . import local, magpie
 from .guide_auth import local_key, sign, valid
 
 ASSETS = {
@@ -19,7 +19,7 @@ ASSETS = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
-LIBRARY_ACTIONS = {"/api/search", "/api/digest"}
+LIBRARY_ACTIONS = {"/api/search", "/api/digest", "/api/magpie/answer"}
 PERSONAL_ACTIONS = {"/api/clip", "/api/sync", "/api/watch"}
 SESSION_AGE = 30 * 24 * 3600
 
@@ -128,6 +128,9 @@ class GuideHandler(BaseHTTPRequestHandler):
             return
         scheme, _, token = self.headers.get("Authorization", "").partition(" ")
         personal = scheme == "Bearer" and valid(token, local_key(), "session")
+        if self.command == "GET" and path == "/api/magpie/models":
+            self.send_json(200, magpie.catalog())
+            return
         if self.command == "GET" and path == "/api/state":
             self.send_json(
                 200,
@@ -166,6 +169,10 @@ class GuideHandler(BaseHTTPRequestHandler):
             result = actions.search(scope, data.get("query"))
         elif path == "/api/digest":
             result = actions.recent_digest(scope)
+        elif path == "/api/magpie/answer":
+            result = magpie.answer(
+                scope, data.get("kind"), data.get("query"), data.get("model")
+            )
         elif path == "/api/watch":
             result = actions.watch(data.get("project"))
         else:

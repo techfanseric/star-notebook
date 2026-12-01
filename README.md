@@ -64,6 +64,14 @@ bin/notebook digest --mark-read --limit 5
 
 Karakeep 网页和官方 MCP 都能搜索 **关注项目更新摘要 · Star Notebook**。同一条书签更新最近 50 条变更，历史与已读状态另存 SQLite。后台发生限流或其他错误后可用 `bin/notebook status` 查看。恢复网络后运行 `refresh` 或等待下一轮。
 
+## 用 Magpie 问收藏或读更新
+
+打开这台 Mac 上的 Magpie。在收藏页搜一个问题，点「问 Magpie」即可得到中文回答和编号来源。也可以先点「查看项目更新摘要」，再点「用 Magpie 总结」。页面列出本机 Magpie 已启用的模型，可以直接切换。
+
+普通搜索使用本地 E5 索引。点击生成时，收藏助手会把问题和当前收藏库中最多四条相关标题、摘录交给选中的模型。选择云端模型时，这些内容会经 Magpie 发送给相应的服务商。项目每小时的同步继续使用本地摘录。
+
+本机默认使用 Magpie 网关端口 3425。使用自定义端口时，在仓库的 `.env` 设置 `MAGPIE_PORT` 后运行 `docker compose up -d guide`。用量在 Magpie 中归在 `star-notebook` 名下。[Magpie 官方接入文档](https://usemagpie.ai/docs/integrate)
+
 ## AI 客户端
 
 在支持 stdio MCP 的客户端里添加以下命令，使用仓库的绝对路径。
@@ -72,7 +80,7 @@ Karakeep 网页和官方 MCP 都能搜索 **关注项目更新摘要 · Star Not
 /path/to/star-notebook/bin/mcp
 ```
 
-默认使用 `personal` 的只读凭据。指定环境变量 `NOTEBOOK_PROFILE=demo` 后即可从 AI 客户端查询演示库。可先通过 `search-bookmarks` 选择 `hybrid` 搜索，再调用 `get-bookmark-content` 查阅原文。MCP 程序及依赖由 `bin/mcp-prepare` 按锁文件安装在仓库内，启动时从本地读取。推理与索引在本机完成。连接云端 AI 客户端时，客户端选择读取的片段会进入其模型上下文。
+默认使用 `personal` 的只读凭据。指定环境变量 `NOTEBOOK_PROFILE=demo` 后即可从 AI 客户端查询演示库。可先通过 `search-bookmarks` 选择 `hybrid` 搜索，再调用 `get-bookmark-content` 查阅原文。MCP 程序及依赖由 `bin/mcp-prepare` 按锁文件安装在仓库内，启动时从本地读取。向量检索与索引在本机完成。连接云端 AI 客户端时，客户端选择读取的片段会进入其模型上下文。
 
 ## 轻量试点
 

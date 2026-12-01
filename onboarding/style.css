@@ -54,6 +54,18 @@ input::placeholder { color: #607067; }
 #watch { margin: .85rem 0 1.25rem; }
 #watch summary { width: fit-content; color: var(--green); cursor: pointer; padding: .5rem 0; }
 #watch .action-line { margin-top: .4rem; }
+#magpie { margin: 1rem 0 .4rem; padding: 1rem; border-left: 3px solid #93ab95; background: #f0f3ea; }
+.magpie-controls { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+#magpie-model { font: inherit; font-size: .88rem; color: var(--ink); background: #fffefa; border: 1px solid #a6b3a5; border-radius: .3rem; max-width: 100%; min-height: 44px; padding: .4rem; }
+#magpie-hint { margin-top: .6rem; overflow-wrap: anywhere; }
+#magpie .message { font-size: .9rem; }
+#magpie-author { margin: .85rem 0 .35rem; }
+#magpie-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#magpie-sources-title { margin-top: .85rem; }
+#magpie-sources { padding-left: 1.75rem; margin: .2rem 0 0; font-size: .9rem; overflow-wrap: anywhere; }
+#magpie-sources:empty { display: none; }
+#magpie-sources a, #magpie-text a { color: var(--green); text-underline-offset: .16em; }
+#magpie-text a { font-size: .9em; }
 .results-list { list-style: none; padding: 0; margin: 0; }
 .results-list li { padding: 1.2rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .results-list a, .result-title { color: var(--green); font-weight: 650; text-decoration: none; }

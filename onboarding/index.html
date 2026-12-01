@@ -48,6 +48,22 @@
           </form>
           <p id="watch-status" class="message" role="status"></p>
         </details>
+        <section id="magpie" aria-label="Magpie 助手" hidden>
+          <div class="magpie-controls">
+            <button id="ask-magpie" type="button" class="secondary" aria-describedby="magpie-hint" disabled>问 Magpie</button>
+            <label for="magpie-model" class="small muted">使用模型</label>
+            <select id="magpie-model" disabled></select>
+          </div>
+          <p id="magpie-hint" class="small muted"></p>
+          <p id="magpie-status" class="message" role="status"></p>
+          <button id="magpie-retry" type="button" class="quiet" hidden>重新连接 Magpie</button>
+          <div id="magpie-reply" hidden>
+            <p id="magpie-author" class="small muted"></p>
+            <p id="magpie-text"></p>
+            <p id="magpie-sources-title" class="small muted"></p>
+            <ol id="magpie-sources" aria-labelledby="magpie-sources-title"></ol>
+          </div>
+        </section>
         <ul id="items" class="results-list"></ul>
       </section>
       <section id="personal-actions" hidden aria-label="添加个人收藏">

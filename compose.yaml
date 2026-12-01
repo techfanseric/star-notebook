@@ -83,6 +83,7 @@ services:
       NOTEBOOK_INTERNAL_URL: http://web:3000
       GUIDE_PORT: ${GUIDE_PORT:-13872}
       GUIDE_BIND: 0.0.0.0
+      NOTEBOOK_MAGPIE_URL: http://host.docker.internal:${MAGPIE_PORT:-3425}
       PYTHONDONTWRITEBYTECODE: '1'
     command: ['python','-u','-m','notebook_app.guide']
 volumes:

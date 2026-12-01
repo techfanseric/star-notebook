@@ -3,11 +3,15 @@ const sample = "SQLite 数据库的在线备份方法";
 let state = { personal: false, demo: false, accounts: [], job: null };
 let scope = "demo";
 let readSequence = 0;
+let magpieContext = null;
+const modelStore = "star-notebook.magpie-model";
+let preferredModel = "";
 let pollTimer = null;
 const sessionStore = "star-notebook.personal-session";
 let session = "";
 try {
   session = localStorage.getItem(sessionStore) || "";
+  preferredModel = localStorage.getItem(modelStore) || "";
 } catch { /* Private browsing can disable web storage. */ }
 
 function rememberSession(value) {
@@ -79,6 +83,7 @@ async function pollSync() {
 function showScope(nextScope) {
   scope = nextScope;
   readSequence += 1;
+  setMagpieContext(null);
   const personalView = scope === "personal";
   const locked = personalView && !state.personal;
   const available = personalView ? state.personal : state.demo;
@@ -104,24 +109,29 @@ function showScope(nextScope) {
   message("notice", !available && !locked ? "这台电脑暂时没有演示收藏。点击“我的收藏”开始使用个人资料库。" : "");
 }
 
+function sourceTitle(item, label) {
+  let url;
+  try {
+    const candidate = new URL(item.url);
+    if (["http:", "https:"].includes(candidate.protocol)) url = candidate;
+  } catch { /* A note can have no source URL. */ }
+  const title = document.createElement(url ? "a" : "span");
+  title.className = "result-title";
+  title.textContent = label || item.title || url?.hostname || "收藏";
+  if (url) {
+    title.href = url.href;
+    title.target = "_blank";
+    title.rel = "noopener noreferrer";
+  }
+  return title;
+}
+
 function renderItems(items) {
   const list = byId("items");
   list.replaceChildren();
   for (const item of items) {
     const row = document.createElement("li");
-    let url;
-    try {
-      const candidate = new URL(item.url);
-      if (["http:", "https:"].includes(candidate.protocol)) url = candidate;
-    } catch { /* A note can have no source URL. */ }
-    const title = document.createElement(url ? "a" : "span");
-    title.className = "result-title";
-    title.textContent = item.title || url?.hostname || "收藏";
-    if (url) {
-      title.href = url.href;
-      title.target = "_blank";
-      title.rel = "noopener noreferrer";
-    }
+    const title = sourceTitle(item);
     row.append(title);
     if (item.excerpt) {
       const excerpt = document.createElement("p");
@@ -129,15 +139,125 @@ function renderItems(items) {
       excerpt.textContent = item.excerpt;
       row.append(excerpt);
     }
-    if (url) {
+    if (title.hostname) {
       const host = document.createElement("span");
       host.className = "domain";
-      host.textContent = url.hostname;
+      host.textContent = title.hostname;
       row.append(host);
     }
     list.append(row);
   }
 }
+
+function setMagpieContext(context) {
+  magpieContext = context;
+  byId("magpie").hidden = !context;
+  byId("magpie-reply").hidden = true;
+  byId("magpie-text").textContent = "";
+  byId("magpie-sources").replaceChildren();
+  if (!context) return;
+  const isSearch = context.kind === "search";
+  byId("ask-magpie").textContent = isSearch ? "问 Magpie" : "用 Magpie 总结";
+  byId("magpie-hint").textContent = isSearch
+    ? "点击后将问题「" + context.query + "」及最多 4 条收藏摘录发送给所选模型。"
+    : "点击后将最多 4 条项目更新摘录发送给所选模型，生成中文摘要。";
+  loadModels();
+}
+
+async function loadModels() {
+  const context = magpieContext;
+  if (!context) return;
+  const select = byId("magpie-model");
+  byId("magpie-retry").hidden = true;
+  byId("ask-magpie").disabled = true;
+  select.disabled = true;
+  select.replaceChildren();
+  message("magpie-status", "正在连接本机 Magpie…");
+  try {
+    const catalog = await api("magpie/models");
+    if (magpieContext !== context) return;
+    if (!catalog.models?.length) throw new Error("Magpie 还没有可用模型，请先在 Magpie 中启用一个模型。");
+    for (const model of catalog.models) {
+      select.add(new Option(model.label || model.id, model.id));
+    }
+    select.value = catalog.models.some((model) => model.id === preferredModel) ? preferredModel : catalog.default;
+    if (!select.value) select.selectedIndex = 0;
+    select.disabled = false;
+    byId("ask-magpie").disabled = false;
+    message("magpie-status", "");
+  } catch (error) {
+    if (magpieContext !== context) return;
+    message("magpie-status", error.message, true);
+    byId("magpie-retry").hidden = false;
+  }
+}
+
+byId("magpie-retry").addEventListener("click", loadModels);
+byId("magpie-model").addEventListener("change", () => {
+  preferredModel = byId("magpie-model").value;
+  try {
+    localStorage.setItem(modelStore, preferredModel);
+  } catch { /* Keep the selection in memory if web storage is disabled. */ }
+});
+
+function renderMagpieReply(reply) {
+  const text = byId("magpie-text");
+  text.replaceChildren();
+  const cited = new Set();
+  let position = 0;
+  for (const match of reply.answer.matchAll(/\[([1-9]\d*)\]/g)) {
+    const number = Number(match[1]);
+    const source = reply.sources[number - 1];
+    if (!source) continue;
+    text.append(reply.answer.slice(position, match.index), sourceTitle(source, match[0]));
+    position = match.index + match[0].length;
+    cited.add(number);
+  }
+  text.append(reply.answer.slice(position));
+  const list = byId("magpie-sources");
+  list.replaceChildren();
+  reply.sources.forEach((source, index) => {
+    const number = index + 1;
+    if (cited.size && !cited.has(number)) return;
+    const row = document.createElement("li");
+    row.value = number;
+    row.append(sourceTitle(source));
+    list.append(row);
+  });
+  const heading = byId("magpie-sources-title");
+  heading.textContent = cited.size ? "回答引用的资料" : "本次提供的资料";
+  heading.hidden = !reply.sources.length;
+  byId("magpie-author").textContent = reply.model ? "回答模型 · " + reply.model : "";
+  byId("magpie-reply").hidden = false;
+}
+
+byId("ask-magpie").addEventListener("click", async () => {
+  const context = magpieContext;
+  const button = byId("ask-magpie");
+  const select = byId("magpie-model");
+  if (!context || button.disabled || !select.value) return;
+  const model = select.value;
+  button.disabled = true;
+  select.disabled = true;
+  byId("magpie-reply").hidden = true;
+  byId("magpie-retry").hidden = true;
+  message("magpie-status", "Magpie 正在阅读摘录…");
+  try {
+    const reply = await api("magpie/answer", { ...context, model });
+    if (magpieContext !== context) return;
+    renderMagpieReply(reply);
+    message("magpie-status", "回答已生成。");
+  } catch (error) {
+    if (magpieContext !== context) return;
+    message("magpie-status", error.message, true);
+    byId("magpie-retry").hidden = false;
+  } finally {
+    if (magpieContext === context) {
+      button.disabled = false;
+      select.disabled = false;
+    }
+  }
+});
 
 async function read(kind) {
   const query = byId("query").value.trim();
@@ -146,6 +266,7 @@ async function read(kind) {
     return;
   }
   const sequence = ++readSequence;
+  setMagpieContext(null);
   const isSearch = kind === "search";
   byId("search-button").disabled = isSearch;
   byId("show-digest").disabled = !isSearch;
@@ -160,6 +281,7 @@ async function read(kind) {
     const reply = await api(kind, isSearch ? { scope, query } : { scope });
     if (readSequence !== sequence) return;
     renderItems(reply.items);
+    if (reply.items.length) setMagpieContext({ scope, kind, query: isSearch ? query : "" });
     const empty = isSearch
       ? "没有找到匹配的收藏，可以试试项目名或原文中的关键词。"
       : scope === "personal" ? "还没有项目更新，关注一个 GitHub 项目即可开始。" : "这里还没有项目更新。";
@@ -201,6 +323,7 @@ byId("watch-form").addEventListener("submit", async (event) => {
     if (sequence !== readSequence) return;
     if (input.value.trim() === project) input.value = "";
     renderItems(reply.items);
+    setMagpieContext(reply.items.length ? { scope, kind: "digest", query: "" } : null);
     message("read-status", reply.items.length ? "共 " + reply.items.length + " 条" : "");
     message("watch-status", "已关注。新的发行或 README 变更会显示在这里。");
   } catch (error) {
