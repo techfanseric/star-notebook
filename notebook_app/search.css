@@ -33,3 +33,7 @@ main > #notebook-answer:not([data-show-native]):not([data-state="error"]) ~ .con
 [cmdk-group-heading]:has(.nb-history-action) { display: flex; align-items: center; }
 [cmdk-item] > .nb-history-action { font-size: 1rem; }
 .nb-history-action:hover, .nb-history-action:focus-visible { background: hsl(var(--muted)); }
+
+#notebook-answer .nb-project { margin: .75rem 0; max-width: 78ch; }
+#notebook-answer .nb-project a { font-weight: 600; }
+#notebook-answer .nb-project p { margin: .15rem 0 0; line-height: 1.65; }

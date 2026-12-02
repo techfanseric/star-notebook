@@ -101,6 +101,24 @@ class MagpieTests(unittest.TestCase):
             magpie.answer("demo", "search", "test", self.model)
         self.assertEqual(self.remote.call_count, 3)
 
+    def test_count_describes_verified_subset_and_preserves_source_binding(self):
+        payload = {
+            "summary": "全库共三项",
+            "projects": [{"id": 2, "reason": "支持语音转写。"}],
+        }
+        sources = [self.row, dict(self.row, title="ASR")]
+        result = magpie._project_result(
+            json.dumps(payload), sources, self.model, "有几个 AI 项目？"
+        )
+        self.assertEqual(result["projects"][0]["title"], "ASR")
+        self.assertIn("1 个相关项目", result["summary"])
+        self.assertIn("全库总数尚未统计", result["summary"])
+        payload["projects"][0]["id"] = 3
+        with self.assertRaises(RuntimeError):
+            magpie._project_result(
+                json.dumps(payload), sources, self.model, "哪个工具？"
+            )
+
     def test_catalog_tolerates_empty_list(self):
         self.remote.side_effect = [{"name": "magpie"}, {"data": []}]
         self.assertEqual(magpie.catalog(), {"models": [], "default": ""})
@@ -127,13 +145,30 @@ class MagpieTests(unittest.TestCase):
                     ]
                 },
                 {
-                    "choices": [{"message": {"content": "可用。[1]"}}]
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "summary": "本次找到一项。",
+                                        "projects": [
+                                            {
+                                                "id": 2,
+                                                "reason": "根据收藏资料可定位录音中的词。",
+                                            }
+                                        ],
+                                    }
+                                )
+                            }
+                        }
+                    ]
                 },
             ]
             result = magpie.answer(
                 "personal", "search", "哪个工具能转录录音？", self.model
             )
-        self.assertEqual(len(result["sources"]), 3)
+        self.assertEqual([p["url"] for p in result["projects"]], [rows[1]["url"]])
+        self.assertIn("定位录音", result["answer"])
         expansion = self.remote.call_args_list[2].args[1]
         self.assertEqual(expansion["messages"][1]["content"], "哪个工具能转录录音？")
         final = self.remote.call_args_list[3].args[1]

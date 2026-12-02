@@ -28,9 +28,24 @@
     }
   }
   function addAnswer(container, result) {
-    const body = node("p", result.answer.replace(/\*\*([^*]+)\*\*/g, "$1"));
+    const body = node("p", (result.summary || result.answer).replace(/\*\*([^*]+)\*\*/g, "$1"));
     body.className = "nb-answer";
     container.append(body);
+    if (Array.isArray(result.projects)) {
+      for (const project of result.projects) {
+        const item = node("div");
+        item.className = "nb-project";
+        const name = node("a", project.title);
+        if (/^https?:\/\//i.test(project.url)) {
+          name.href = project.url;
+          name.target = "_blank";
+          name.rel = "noopener noreferrer";
+        }
+        item.append(name, node("p", project.reason));
+        container.append(item);
+      }
+      return;
+    }
     const citations = [...result.answer.matchAll(/\[(\d+)\]/g)].map(m => Number(m[1]));
     result.sources.forEach((source, index) => {
       if (citations.length && !citations.includes(index + 1)) return;
