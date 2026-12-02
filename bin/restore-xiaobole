@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+tailscale funnel --bg --https=10000 --set-path=/ http://127.0.0.1:17847
+docker compose stop friend-gateway

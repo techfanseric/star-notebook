@@ -48,6 +48,23 @@ services:
       GATEWAY_PORT: '8080'
       PYTHONDONTWRITEBYTECODE: '1'
     command: ['python','-u','-m','notebook_app.native_gateway']
+  friend-gateway:
+    profiles: [sharing]
+    image: python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+    restart: unless-stopped
+    working_dir: /app
+    ports: ['127.0.0.1:13880:8080']
+    volumes:
+      - ./notebook_app:/app/notebook_app:ro
+      - ./.local/demo:/state/demo:ro
+    environment:
+      NOTEBOOK_DATA: /state
+      NOTEBOOK_INTERNAL_URL: http://web:3000
+      NOTEBOOK_PUBLIC_URL: http://127.0.0.1:${WEB_PORT:-13871}
+      NOTEBOOK_MAGPIE_URL: http://host.docker.internal:${MAGPIE_PORT:-3425}
+      FRIEND_ORIGIN: ${FRIEND_ORIGIN:-http://127.0.0.1:13880}
+      PYTHONDONTWRITEBYTECODE: '1'
+    command: ['python', '-u', '-m', 'notebook_app.friend_gateway']
   meilisearch:
     image: getmeili/meilisearch:v1.55.0
     restart: unless-stopped
