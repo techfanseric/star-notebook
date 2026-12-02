@@ -122,13 +122,15 @@ class FriendHandler(GatewayHandler):
         if self.command == "GET" and path == "/api/auth/get-session":
             # Forward only the public identity needed by the avatar, never the session token.
             status, _, _, raw = self._forward()
-            user = (json.loads(raw) or {}).get("user") if status == 200 else None
+            payload = (json.loads(raw) or {}) if status == 200 else {}
+            user = payload.get("user")
+            expiry = (payload.get("session") or {}).get("expiresAt")
             data = (
                 {
                     "user": {k: user.get(k) for k in ("id", "name", "email", "image")},
-                    "session": {},
+                    "session": {"expiresAt": expiry},
                 }
-                if user
+                if user and expiry
                 else None
             )
             return self._send(
