@@ -1,54 +1,65 @@
+import http.client
 import json
+import threading
 import unittest
-from urllib.parse import quote
+from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
-from notebook_app.native_gateway import (
-    AnswerCache,
-    add_answer,
-    augment_response,
-    is_natural_language,
-    search_query,
-    virtual_bookmark,
-)
+from notebook_app.native_gateway import GatewayHandler
 
 
 class NativeGatewayTests(unittest.TestCase):
-    def test_search_query_accepts_batched_and_single_trpc_inputs(self):
-        value = {"text": "哪个项目可以自动生成 Git 提交说明？", "searchMode": "hybrid"}
-        for payload in ({"0": {"json": value}}, {"json": value}):
-            path = "/api/trpc/bookmarks.searchBookmarks?input=" + quote(
-                json.dumps(payload, ensure_ascii=False)
-            )
-            self.assertEqual(search_query(path), value["text"])
+    def setUp(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), GatewayHandler)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        self.conn = http.client.HTTPConnection(*server.server_address, timeout=3)
+        self.addCleanup(self.conn.close)
+        self.scope = self.enterContext(
+            patch.object(GatewayHandler, "_session_scope", return_value="personal")
+        )
+        self.answer = self.enterContext(
+            patch("notebook_app.native_gateway.magpie.answer")
+        )
 
-    def test_natural_language_skips_short_repo_names(self):
-        self.assertFalse(is_natural_language("WhisperX"))
-        self.assertTrue(is_natural_language("哪个项目可以自动生成 Git 提交说明？"))
+    def submit(self, query="哪个仓库？", origin=None):
+        self.conn.request(
+            "POST",
+            "/_notebook/answer",
+            json.dumps({"query": query}),
+            {
+                "Origin": origin or f"http://{self.conn.host}:{self.conn.port}",
+            },
+        )
+        return self.conn.getresponse()
 
-    def test_answer_is_prepended_without_persisting(self):
-        payload = [{"result": {"data": {"json": {"bookmarks": [
-            {"id": "noise", "title": "generic", "content": {"type": "link", "url": "https://example.com"}},
-            {"id": "direct", "title": "Nutlope/aicommits", "content": {"type": "link", "url": "https://github.com/Nutlope/aicommits"}},
-        ], "nextCursor": None}}}}]
-        answer = {
-            "question": "哪个项目可以自动生成 Git 提交说明？",
-            "answer": "Nutlope/aicommits 可以生成提交说明。",
-            "sources": [{"title": "Nutlope/aicommits", "url": "https://github.com/Nutlope/aicommits"}],
-        }
-        updated = add_answer(payload, answer["question"], answer)
-        bookmark = updated[0]["result"]["data"]["json"]["bookmarks"][0]
-        self.assertTrue(bookmark["id"].startswith("star-notebook-ai-"))
-        self.assertIn("Nutlope/aicommits", bookmark["content"]["text"])
-        self.assertEqual([b["id"] for b in updated[0]["result"]["data"]["json"]["bookmarks"]], [bookmark["id"], "direct"])
+    def test_progress_arrives_before_model_returns(self):
+        finish = threading.Event()
+        self.addCleanup(finish.set)
 
-    def test_cache_can_resolve_ephemeral_bookmark(self):
-        cache = AnswerCache(ttl=60)
-        question = "哪个项目能做语音转写？"
-        answer = {"question": question, "answer": "WhisperX", "sources": []}
-        cache.get_or_create(question, lambda: answer)
-        bookmark = virtual_bookmark(question, answer)
-        self.assertEqual(cache.bookmark(bookmark["id"])["content"], bookmark["content"])
+        def generate(scope, kind, query, model, *, progress):
+            progress("检索收藏库")
+            finish.wait(5)
+            return {"answer": "示例", "sources": [], "model": "example"}
 
+        self.answer.side_effect = generate
+        response = self.submit()
+        self.assertEqual(json.loads(response.readline()), {"step": "检索收藏库"})
+        finish.set()
+        self.assertEqual(json.loads(response.readline())["result"]["answer"], "示例")
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_model_error_is_a_terminal_event(self):
+        self.answer.side_effect = RuntimeError("Magpie 未连接")
+        self.assertEqual(json.loads(self.submit().read()), {"error": "Magpie 未连接"})
+
+    def test_anonymous_or_cross_origin_requests_do_not_generate(self):
+        self.scope.return_value = None
+        self.assertEqual(self.submit().status, 403)
+        self.conn.close()
+        self.assertEqual(self.submit(origin="https://example.com").status, 403)
+        self.answer.assert_not_called()
+
+    def test_invalid_query_does_not_generate(self):
+        self.assertEqual(self.submit(" ").status, 400)
+        self.answer.assert_not_called()

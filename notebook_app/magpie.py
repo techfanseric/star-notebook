@@ -213,7 +213,7 @@ def _expand_search(selected, question):
     return _search_terms(response)
 
 
-def answer(scope, kind, query, model):
+def answer(scope, kind, query, model, *, progress=None):
     if scope not in ("demo", "personal") or kind not in ("search", "digest"):
         raise ValueError("请选择当前收藏库的搜索结果或项目更新。")
     if query is None and kind == "digest":
@@ -227,6 +227,8 @@ def answer(scope, kind, query, model):
     if model is not None and (not isinstance(model, str) or len(model) > 256):
         raise ValueError("请从 Magpie 模型列表中选择模型。")
     question = query.strip() or "请概括最近的项目更新，指出各版本的主要变化。"
+    if progress:
+        progress("检索收藏库")
     matches = (
         guide_actions.search(scope, question)
         if kind == "search"
@@ -254,11 +256,17 @@ def answer(scope, kind, query, model):
         # The expansion request contains only the user's question. Repository
         # metadata is read locally before at most three direct matches are sent
         # below. Do not pad this shortlist with generic bookmark results.
+        if progress:
+            progress("用 Magpie 提取检索词")
         terms = _expand_search(selected, question)
+        if progress:
+            progress("匹配已加星仓库的描述")
         repository_sources = repo_search.search(scope, terms, limit=3)
         sources = repository_sources[:3] or base_sources
     if not sources:
         return {"answer": "当前收藏库没有可供回答的资料。", "sources": [], "model": ""}
+    if progress:
+        progress(f"根据 {len(sources)} 条收藏资料生成回答")
     evidence = [
         {"id": i, "title": row["title"], "excerpt": row["excerpt"]}
         for i, row in enumerate(sources, 1)

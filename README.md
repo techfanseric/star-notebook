@@ -15,7 +15,7 @@ Karakeep 是本项目的主界面、收藏数据库和搜索入口。Star Notebo
 - GitHub Stars 由后台同步到 Karakeep 原生书签流，公开 Stars 每小时更新。
 - 网页用 Karakeep 官方浏览器扩展或原生新书签框保存，之后直接用顶部搜索。
 - 项目发行和 README 变化会写入一条可搜索的 Karakeep 摘要书签，打开即可查看原文链接。
-- 在 Karakeep 顶部搜索框选择 **Hybrid**，直接输入中文自然语言问题。结果顶部会显示答案、推荐仓库和 GitHub 原始链接，普通 Stars 仍按 Karakeep 原生结果排列。
+- 在 Karakeep 顶部搜索框输入中文自然语言问题并按回车。结果顶部会显示答案、推荐仓库和 GitHub 原始链接，点「显示普通搜索结果」可以查看 Karakeep 的匹配项。
 
 13872 端口的中文检索与 Magpie 试验页仍保留为辅助入口。它不替代 Karakeep，也不承载收藏数据。
 
@@ -73,11 +73,11 @@ Karakeep 网页和官方 MCP 都能搜索 **关注项目更新摘要 · Star Not
 
 ## 用 Magpie 问收藏或读更新
 
-打开这台 Mac 上的 Magpie。在 Karakeep 顶部搜索框选择 **Hybrid**，输入“哪个项目可以自动生成 Git 提交说明？”或“哪个项目可以把录音转成带逐词时间戳的文字？”。Star Notebook 会把问题交给 Magpie，并把答案作为原生搜索结果顶部的一张临时文本卡片显示。它不会写入收藏库，也不会污染 Home、Tags 或 Archive。
+打开这台 Mac 上的 Magpie，在 Karakeep 顶部输入“哪个项目可以自动生成 Git 提交说明？”并按回车。搜索页立即显示已收到的问题，并随服务进度显示检索、匹配来源和生成回答的环节。回答完成时，正文和来源链接直接出现，「处理过程」自动收起，点击可再展开。生成失败时可以在原处重试。
 
-普通搜索使用本地 E5 索引。点击生成时，收藏助手会把问题和当前收藏库中最多四条相关标题、摘录交给选中的模型。选择云端模型时，这些内容会经 Magpie 发送给相应的服务商。项目每小时的同步继续使用本地摘录。
+提交问题时，收藏助手会把问题和最多四条候选资料的标题、摘录交给 Magpie 选定的模型。选择云端模型时，这些内容会经 Magpie 发送给相应的服务商。问答只在当前页面展示。
 
-本机默认使用 Magpie 网关端口 3425。使用自定义端口时，在仓库的 `.env` 设置 `MAGPIE_PORT` 后运行 `docker compose up -d guide`。用量在 Magpie 中归在 `star-notebook` 名下。[Magpie 官方接入文档](https://usemagpie.ai/docs/integrate)
+本机默认使用 Magpie 网关端口 3425。使用自定义端口时，在仓库的 `.env` 设置 `MAGPIE_PORT` 后运行 `docker compose up -d gateway guide`。用量在 Magpie 中归在 `star-notebook` 名下。[Magpie 官方接入文档](https://usemagpie.ai/docs/integrate)
 
 ## AI 客户端
 

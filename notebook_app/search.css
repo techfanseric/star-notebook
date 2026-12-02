@@ -1,0 +1,31 @@
+#notebook-answer {
+  margin: 1rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid hsl(var(--border, 220 13% 78%) / .85);
+  border-radius: .75rem;
+  background: inherit;
+  color: inherit;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#notebook-answer h2 { font-size: 1.1rem; font-weight: 600; margin: .45rem 0 .75rem; }
+#notebook-answer .nb-head { display: flex; align-items: baseline; gap: .8rem; font-size: .85rem; }
+#notebook-answer .nb-head strong { font-weight: 650; }
+#notebook-answer .nb-head span, #notebook-answer details { opacity: .76; }
+#notebook-answer summary, #notebook-answer button { cursor: pointer; }
+#notebook-answer details { font-size: .875rem; }
+#notebook-answer ol { padding-inline-start: 1.5rem; list-style: decimal; margin: .5rem 0; }
+#notebook-answer li { margin: .25rem 0; }
+#notebook-answer .nb-answer { margin: .85rem 0 .45rem; max-width: 78ch; white-space: pre-line; }
+#notebook-answer a, #notebook-answer button { display: inline-block; margin: .4rem 1rem 0 0; text-decoration: underline; text-underline-offset: .2em; }
+#notebook-answer:not([data-state]) .nb-head span::before {
+  content: ''; display: inline-block; width: .8em; height: .8em; margin-inline-end: .5em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: notebook-turn 1s linear infinite;
+}
+@keyframes notebook-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { #notebook-answer .nb-head span::before { animation: none; } }
+
+main > #notebook-answer:not([data-show-native]):not([data-state="error"]) ~ .container { display: none; }
+#notebook-answer .nb-native-toggle { margin-top: .8rem; font-size: .82rem; opacity: .76; }
+#notebook-answer[data-state="error"] .nb-native-toggle { display: none; }
