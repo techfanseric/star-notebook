@@ -10,8 +10,6 @@ services:
         condition: service_started
       embedding:
         condition: service_healthy
-    ports:
-      - '127.0.0.1:${WEB_PORT:-13871}:3000'
     volumes:
       - data:/data
     environment:
@@ -28,6 +26,28 @@ services:
       EMBEDDING_DIMENSIONS: '384'
       EMBEDDING_ENABLE_AUTO_INDEXING: 'true'
       SEMANTIC_SEARCH_ENABLED: 'true'
+  gateway:
+    image: python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+    restart: unless-stopped
+    init: true
+    depends_on:
+      web:
+        condition: service_healthy
+    working_dir: /app
+    ports:
+      - '127.0.0.1:${WEB_PORT:-13871}:8080'
+    volumes:
+      - ./notebook_app:/app/notebook_app:ro
+      - ./.local:/state
+    environment:
+      NOTEBOOK_DATA: /state
+      NOTEBOOK_INTERNAL_URL: http://web:3000
+      NOTEBOOK_MAGPIE_URL: http://host.docker.internal:${MAGPIE_PORT:-3425}
+      KARAKEEP_UPSTREAM_HOST: web
+      KARAKEEP_UPSTREAM_PORT: '3000'
+      GATEWAY_PORT: '8080'
+      PYTHONDONTWRITEBYTECODE: '1'
+    command: ['python','-u','-m','notebook_app.native_gateway']
   meilisearch:
     image: getmeili/meilisearch:v1.55.0
     restart: unless-stopped
@@ -87,24 +107,6 @@ services:
       NOTEBOOK_MAGPIE_URL: http://host.docker.internal:${MAGPIE_PORT:-3425}
       PYTHONDONTWRITEBYTECODE: '1'
     command: ['python','-u','-m','notebook_app.guide']
-  native-questions:
-    image: python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
-    restart: unless-stopped
-    init: true
-    depends_on:
-      web:
-        condition: service_healthy
-    working_dir: /app
-    volumes:
-      - ./notebook_app:/app/notebook_app:ro
-      - ./.local:/state
-    environment:
-      NOTEBOOK_DATA: /state
-      NOTEBOOK_INTERNAL_URL: http://web:3000
-      NOTEBOOK_MAGPIE_URL: http://host.docker.internal:${MAGPIE_PORT:-3425}
-      NATIVE_QUESTIONS_INTERVAL: '5'
-      PYTHONDONTWRITEBYTECODE: '1'
-    command: ['python','-u','-m','notebook_app.native_questions']
 volumes:
   data:
   index:

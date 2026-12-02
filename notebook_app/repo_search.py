@@ -171,6 +171,12 @@ def search(scope, terms, *, limit=8):
             continue
         scored.append((score, row))
     scored.sort(key=lambda item: (-item[0], item[1]["full_name"].lower()))
+    if scored:
+        # Keep only candidates close to the best direct match.  A broad token
+        # such as ``AI`` or ``GitHub`` must not pull a generic toolkit into a
+        # focused capability answer merely because it appears in the summary.
+        floor = scored[0][0] * 0.55
+        scored = [item for item in scored if item[0] >= floor]
     return [
         {
             "title": row["full_name"],

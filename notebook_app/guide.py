@@ -127,7 +127,7 @@ class GuideHandler(BaseHTTPRequestHandler):
             # attribute string preserves HttpOnly, SameSite and Max-Age.
             self.send_header("Set-Cookie", cookie)
         self.send_header(
-            "Location", native_login.public_web_url() + "/dashboard/bookmarks"
+            "Location", native_login.public_web_url() + "/dashboard/search?mode=hybrid"
         )
         self.send_header("Content-Length", "0")
         self.send_header("Cache-Control", "no-store")
@@ -162,7 +162,7 @@ class GuideHandler(BaseHTTPRequestHandler):
             # canonical interface. Existing native cookies continue through
             # this redirect, and unauthenticated browsers land at sign-in when
             # Karakeep checks the dashboard.
-            self.send_redirect(native_login.public_web_url() + "/dashboard/bookmarks")
+            self.send_redirect(native_login.public_web_url() + "/dashboard/search?mode=hybrid")
             return
         if self.command == "GET" and (
             path in ASSETS or (path == "/" and query.get("demo") == ["1"])

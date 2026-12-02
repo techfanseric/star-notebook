@@ -132,7 +132,9 @@ def start_services():
 
 def open_personal(web_url, guide_url=None, ticket=None):
     # LaunchServices receives the URL over stdin, away from process arguments.
-    destination_url = web_url + "/dashboard/bookmarks"
+    # Start on Karakeep's native Hybrid search so a natural-language question
+    # can be entered immediately. Home remains one click away in the sidebar.
+    destination_url = web_url + "/dashboard/search?mode=hybrid"
     if guide_url and ticket:
         destination_url = guide_url + "/native-login?ticket=" + quote(ticket, safe="")
 
