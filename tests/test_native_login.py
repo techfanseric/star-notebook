@@ -59,7 +59,7 @@ class NativeLoginTests(unittest.TestCase):
         with patch.object(guide.native_login, "sign_in", return_value=[cookie]) as sign_in:
             status, headers, body = self.request("/native-login?ticket=" + ticket)
             self.assertEqual(status, 303)
-            self.assertEqual(headers["Location"], "http://127.0.0.1:13871/dashboard/search?mode=hybrid")
+            self.assertEqual(headers["Location"], "http://127.0.0.1:13871/dashboard/bookmarks")
             self.assertEqual(headers["Set-Cookie"], cookie)
             self.assertEqual(body, b"")
 
@@ -82,7 +82,7 @@ class NativeLoginTests(unittest.TestCase):
         status, headers, body = self.request("/?personal=1")
         self.assertEqual(status, 303)
         self.assertEqual(
-            headers["Location"], "http://127.0.0.1:13871/dashboard/search?mode=hybrid"
+            headers["Location"], "http://127.0.0.1:13871/dashboard/bookmarks"
         )
         self.assertEqual(body, b"")
 
