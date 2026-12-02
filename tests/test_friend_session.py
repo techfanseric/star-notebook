@@ -60,3 +60,18 @@ class FriendBookmarkTests(unittest.TestCase):
         self.assertFalse(
             self.gateway.allowed("/api/trpc/tags.list,bookmarks.deleteBookmark")
         )
+
+    def test_optimizer_allows_the_native_placeholder_only(self):
+        self.assertTrue(
+            self.gateway.allowed("/_next/image", "url=%2Fblur.avif&w=640&q=75")
+        )
+        self.assertFalse(
+            self.gateway.allowed(
+                "/_next/image", "url=https%3A%2F%2Fexample.test%2Fcover.png"
+            )
+        )
+        self.assertFalse(
+            self.gateway.allowed(
+                "/_next/image", "url=%2Fblur.avif&url=%2Fapi%2Fauth%2Fget-session"
+            )
+        )

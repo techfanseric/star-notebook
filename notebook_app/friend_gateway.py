@@ -9,7 +9,7 @@ import time
 from collections import deque
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from . import local, native_login
 from .native_gateway import GatewayHandler
@@ -40,7 +40,14 @@ DETAIL = re.compile(r"/dashboard/(?:preview|lists|tags)/[a-z0-9]+")
 ASSET = re.compile(r"/api/assets/[a-zA-Z0-9-]+")
 BOOKMARK_UPDATE = "/api/trpc/bookmarks.updateBookmark"
 BOOKMARK_ID = re.compile(r"[a-zA-Z0-9-]{1,64}")
-VISITOR_CSS = "/_notebook/friend.css"
+VISITOR_ASSETS = {
+    "/_notebook/friend.css": ("friend.css", "text/css"),
+    "/_notebook/friend.js": ("friend.js", "text/javascript"),
+}
+VISITOR_UI = (
+    b'<link rel="stylesheet" href="/_notebook/friend.css">'
+    b'<script defer src="/_notebook/friend.js"></script>'
+)
 history = deque()
 lock = threading.Lock()
 cookie = ""
@@ -60,11 +67,15 @@ def visitor_cookie():
         return cookie
 
 
-def allowed(path):
+def allowed(path, query=""):
     if ".." in path or "%" in path or "//" in path:
         return False
     if path.startswith("/api/trpc/"):
         return set(path.removeprefix("/api/trpc/").split(",")) <= READS
+    if path == "/_next/image":
+        # Karakeep's optimizer serves the bundled placeholder. Keep arbitrary
+        # remote image URLs away from this public proxy.
+        return parse_qs(query, keep_blank_values=True).get("url") == ["/blur.avif"]
     return (
         path
         in {
@@ -79,6 +90,7 @@ def allowed(path):
             "/manifest.json",
             "/favicon.svg",
             "/manifest.webmanifest",
+            "/blur.avif",
             "/_notebook/search.js",
             "/_notebook/search.css",
         }
@@ -143,11 +155,7 @@ class FriendHandler(GatewayHandler):
             if urlsplit(self.path).path.startswith(
                 "/dashboard/"
             ) and "text/html" in reply.getheader("Content-Type", ""):
-                content = content.replace(
-                    b"</head>",
-                    b'<link rel="stylesheet" href="/_notebook/friend.css"></head>',
-                    1,
-                )
+                content = content.replace(b"</head>", VISITOR_UI + b"</head>", 1)
             return reply.status, reply.reason, headers, content
         finally:
             connection.close()
@@ -180,15 +188,16 @@ class FriendHandler(GatewayHandler):
         path = url.path
         if self.command == "GET" and path == "/":
             return self._send(302, "Found", [("Location", "/dashboard/bookmarks")], b"")
-        if self.command == "GET" and path == VISITOR_CSS:
+        if self.command == "GET" and path in VISITOR_ASSETS:
+            filename, mime = VISITOR_ASSETS[path]
             return self._send(
                 200,
                 "OK",
                 [
-                    ("Content-Type", "text/css; charset=utf-8"),
+                    ("Content-Type", mime + "; charset=utf-8"),
                     ("Cache-Control", "no-cache"),
                 ],
-                Path(__file__).with_name("friend.css").read_bytes(),
+                Path(__file__).with_name(filename).read_bytes(),
             )
         if self.command == "POST" and path == BOOKMARK_UPDATE:
             return self.update_bookmark(url.query)
@@ -225,7 +234,7 @@ class FriendHandler(GatewayHandler):
                 [("Content-Type", "application/json"), ("Cache-Control", "no-store")],
                 json.dumps(data).encode(),
             )
-        if self.command == "GET" and allowed(path):
+        if self.command == "GET" and allowed(path, url.query):
             return super().handle_request()
         self.send_error(403)
 
