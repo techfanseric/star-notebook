@@ -131,3 +131,58 @@
   window.addEventListener("popstate", reconcile);
   if (location.pathname === "/dashboard/search" && initialQuery) start(initialQuery);
 })();
+
+// History is local to this browser. Karakeep 0.35 reads it on component mount.
+(() => {
+  const key = "karakeep_search_history";
+  const focusKey = "notebook-refocus-history";
+  function action(label, visibleText, remove) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "nb-history-action";
+    button.textContent = visibleText;
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.onpointerdown = button.onmousedown = e => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    button.onkeydown = e => e.stopPropagation();
+    button.onclick = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      remove();
+      sessionStorage.setItem(focusKey, "1");
+      location.reload();
+    };
+    return button;
+  }
+  function decorate() {
+    const input = document.querySelector("header input[cmdk-input]");
+    if (input && sessionStorage.getItem(focusKey)) {
+      sessionStorage.removeItem(focusKey);
+      input.focus();
+    }
+    for (const group of document.querySelectorAll("[cmdk-group]")) {
+      const rows = [...group.querySelectorAll("[cmdk-item]")];
+      if (!rows.some(row => row.querySelector(":scope > span") && !row.querySelector(":scope > div"))) continue;
+      const history = JSON.parse(localStorage.getItem(key) || "[]");
+      const matches = rows.filter(row => history.includes(row.dataset.value) && row.querySelector(":scope > span"));
+      if (!matches.length) continue;
+      const heading = group.querySelector("[cmdk-group-heading]");
+      if (heading && !heading.querySelector("button")) {
+        heading.append(action("清空搜索历史", "清空", () => localStorage.removeItem(key)));
+      }
+      for (const row of matches) {
+        if (row.querySelector(".nb-history-action")) continue;
+        const term = row.dataset.value;
+        row.append(action("删除搜索记录「" + term + "」", "×", () => {
+          const latest = JSON.parse(localStorage.getItem(key) || "[]");
+          localStorage.setItem(key, JSON.stringify(latest.filter(item => item !== term)));
+        }));
+      }
+    }
+  }
+  new MutationObserver(decorate).observe(document.body, {childList: true, subtree: true});
+  decorate();
+})();

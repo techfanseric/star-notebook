@@ -29,3 +29,7 @@
 main > #notebook-answer:not([data-show-native]):not([data-state="error"]) ~ .container { display: none; }
 #notebook-answer .nb-native-toggle { margin-top: .8rem; font-size: .82rem; opacity: .76; }
 #notebook-answer[data-state="error"] .nb-native-toggle { display: none; }
+.nb-history-action { margin-inline-start: auto; flex-shrink: 0; padding: 0 .5rem; cursor: pointer; border-radius: .25rem; color: inherit; }
+[cmdk-group-heading]:has(.nb-history-action) { display: flex; align-items: center; }
+[cmdk-item] > .nb-history-action { font-size: 1rem; }
+.nb-history-action:hover, .nb-history-action:focus-visible { background: hsl(var(--muted)); }
