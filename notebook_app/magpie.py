@@ -6,7 +6,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from . import guide_actions, repo_search
+from . import guide_actions, local, repo_search
 
 APP_ID = "magpie-star-notebook"
 MAX_REPLY_BYTES = 1024 * 1024
@@ -260,7 +260,10 @@ def _project_result(text, sources, model, question):
 
 
 def answer(scope, kind, query, model, *, progress=None):
-    if scope not in ("demo", "personal") or kind not in ("search", "digest"):
+    if scope not in ("demo", "personal", local.PUBLIC_STARS_PROFILE) or kind not in (
+        "search",
+        "digest",
+    ):
         raise ValueError("请选择当前收藏库的搜索结果或项目更新。")
     if query is None and kind == "digest":
         query = ""
@@ -289,7 +292,9 @@ def answer(scope, kind, query, model, *, progress=None):
         for row in matches["items"][:4]
     ]
     has_star_catalogue = (
-        kind == "search" and scope == "personal" and repo_search.has_repositories(scope)
+        kind == "search"
+        and scope in ("personal", local.PUBLIC_STARS_PROFILE)
+        and repo_search.has_repositories(scope)
     )
     if not base_sources and not has_star_catalogue:
         return {"answer": "当前收藏库没有可供回答的资料。", "sources": [], "model": ""}

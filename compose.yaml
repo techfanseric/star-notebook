@@ -56,7 +56,8 @@ services:
     ports: ['127.0.0.1:13880:8080']
     volumes:
       - ./notebook_app:/app/notebook_app:ro
-      - ./.local/demo:/state/demo:ro
+      # SQLite readers need to open the WAL index beside the shared database.
+      - ./.local/shared-stars:/state/shared-stars
     environment:
       NOTEBOOK_DATA: /state
       NOTEBOOK_INTERNAL_URL: http://web:3000

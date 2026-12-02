@@ -1,4 +1,4 @@
-"""Visitor access to the native dashboard using the demo identity."""
+"""Visitor access to the native dashboard using the public Stars identity."""
 
 import http.client
 import json
@@ -47,12 +47,12 @@ cookie = ""
 expires = 0
 
 
-def demo_cookie():
+def visitor_cookie():
     global cookie, expires
     with lock:
         if time.monotonic() >= expires:
             cookies = native_login.sign_in(
-                credentials_path=local.DATA / "demo/login.json",
+                credentials_path=local.DATA / local.PUBLIC_STARS_PROFILE / "login.json",
                 public_origin=native_login.public_web_url(),
             )
             cookie = "; ".join(value.split(";", 1)[0] for value in cookies)
@@ -126,7 +126,7 @@ class FriendHandler(GatewayHandler):
             )
             if key in self.headers
         }
-        headers["Cookie"] = demo_cookie()
+        headers["Cookie"] = visitor_cookie()
         if body is not None:
             headers["Content-Type"] = "application/json"
             headers["Origin"] = native_login.public_web_url()
@@ -153,7 +153,7 @@ class FriendHandler(GatewayHandler):
             connection.close()
 
     def _session_scope(self):
-        return "demo"
+        return local.PUBLIC_STARS_PROFILE
 
     def update_bookmark(self, query):
         if self.headers.get("Origin") != PUBLIC or query not in ("", "batch=1"):

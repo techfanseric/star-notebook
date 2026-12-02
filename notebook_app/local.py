@@ -17,6 +17,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("NOTEBOOK_DATA", ROOT / ".local"))
+PUBLIC_STARS_PROFILE = "shared-stars"
 HTTP = build_opener(ProxyHandler({}))
 
 

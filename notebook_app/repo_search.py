@@ -11,6 +11,7 @@ import math
 import re
 import sqlite3
 from collections import Counter
+from contextlib import closing
 
 from . import local
 
@@ -24,7 +25,7 @@ def _tokens(value):
 
 
 def _folder(scope):
-    if scope not in ("demo", "personal"):
+    if scope not in ("demo", "personal", local.PUBLIC_STARS_PROFILE):
         raise ValueError("请选择演示库或我的收藏。")
     folder = local.DATA / scope
     if not (folder / "keys.json").is_file():
@@ -62,7 +63,8 @@ def has_repositories(scope):
     if folder is None or not (folder / "state.sqlite3").is_file():
         return False
     try:
-        with sqlite3.connect(folder / "state.sqlite3") as db:
+        database_uri = (folder / "state.sqlite3").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(database_uri, uri=True)) as db:
             row = db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stars'"
             ).fetchone()
@@ -104,7 +106,8 @@ def search(scope, terms, *, limit=8):
     if not query_tokens:
         return []
     try:
-        with sqlite3.connect(folder / "state.sqlite3") as db:
+        database_uri = (folder / "state.sqlite3").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(database_uri, uri=True)) as db:
             columns = {row[1] for row in db.execute("PRAGMA table_info(stars)")}
             if not columns:
                 return []

@@ -12,7 +12,7 @@ from .worker import profile_token
 
 
 def _folder(scope):
-    if scope not in ("demo", "personal"):
+    if scope not in ("demo", "personal", local.PUBLIC_STARS_PROFILE):
         raise ValueError("请选择演示库或我的收藏。")
     folder = local.DATA / scope
     if not (folder / "keys.json").is_file():
