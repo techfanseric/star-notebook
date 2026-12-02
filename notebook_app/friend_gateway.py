@@ -1,4 +1,4 @@
-"""Read-only visitor access to the native dashboard using the demo identity."""
+"""Visitor access to the native dashboard using the demo identity."""
 
 import http.client
 import json
@@ -8,6 +8,7 @@ import threading
 import time
 from collections import deque
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import local, native_login
@@ -21,16 +22,25 @@ READS = {
     "bookmarks.getBookmarkReadableContent",
     "bookmarks.getReadingProgress",
     "lists.list",
+    "lists.get",
+    "lists.getListsOfBookmark",
     "lists.stats",
     "lists.getPendingInvitations",
     "tags.list",
+    "tags.get",
     "feeds.list",
+    "highlights.getAll",
+    "highlights.getForBookmark",
+    "highlights.search",
     "users.settings",
     "users.whoami",
 }
 STATIC = re.compile(r"/(?:_next/static|icons|locales)/[\w./@-]+")
-PREVIEW = re.compile(r"/dashboard/preview/[a-z0-9]+")
+DETAIL = re.compile(r"/dashboard/(?:preview|lists|tags)/[a-z0-9]+")
 ASSET = re.compile(r"/api/assets/[a-zA-Z0-9-]+")
+BOOKMARK_UPDATE = "/api/trpc/bookmarks.updateBookmark"
+BOOKMARK_ID = re.compile(r"[a-zA-Z0-9-]{1,64}")
+VISITOR_CSS = "/_notebook/friend.css"
 history = deque()
 lock = threading.Lock()
 cookie = ""
@@ -60,6 +70,11 @@ def allowed(path):
         in {
             "/dashboard/bookmarks",
             "/dashboard/search",
+            "/dashboard/archive",
+            "/dashboard/favourites",
+            "/dashboard/tags",
+            "/dashboard/lists",
+            "/dashboard/highlights",
             "/favicon.ico",
             "/manifest.json",
             "/favicon.svg",
@@ -68,13 +83,39 @@ def allowed(path):
             "/_notebook/search.css",
         }
         or STATIC.fullmatch(path)
-        or PREVIEW.fullmatch(path)
+        or DETAIL.fullmatch(path)
         or ASSET.fullmatch(path)
     )
 
 
+def bookmark_update(raw, *, batch):
+    """Accept only reversible changes to a demo bookmark's flags."""
+    try:
+        entry = json.loads(raw)
+        if batch:
+            if set(entry) != {"0"}:
+                return None
+            entry = entry["0"]
+        if set(entry) != {"json"}:
+            return None
+        fields = entry["json"]
+        bookmark_id = fields["bookmarkId"]
+        flags = {k: v for k, v in fields.items() if k != "bookmarkId"}
+        if (
+            not BOOKMARK_ID.fullmatch(bookmark_id)
+            or not flags
+            or flags.keys() - {"archived", "favourited"}
+            or not all(isinstance(value, bool) for value in flags.values())
+        ):
+            return None
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        return None
+    payload = {"json": {"bookmarkId": bookmark_id, **flags}}
+    return json.dumps({"0": payload} if batch else payload).encode()
+
+
 class FriendHandler(GatewayHandler):
-    def _forward(self):
+    def _forward(self, *, path=None, body=None):
         headers = {
             key: self.headers[key]
             for key in (
@@ -86,26 +127,71 @@ class FriendHandler(GatewayHandler):
             if key in self.headers
         }
         headers["Cookie"] = demo_cookie()
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            headers["Origin"] = native_login.public_web_url()
         connection = http.client.HTTPConnection("web", 3000, timeout=45)
         try:
-            connection.request("GET", self.path, headers=headers)
+            connection.request(self.command, path or self.path, body, headers=headers)
             reply = connection.getresponse()
             headers = [
                 (k, v)
                 for k, v in reply.getheaders()
                 if k.lower() not in {"set-cookie", "access-control-allow-origin"}
             ]
-            return reply.status, reply.reason, headers, reply.read()
+            content = reply.read()
+            if urlsplit(self.path).path.startswith(
+                "/dashboard/"
+            ) and "text/html" in reply.getheader("Content-Type", ""):
+                content = content.replace(
+                    b"</head>",
+                    b'<link rel="stylesheet" href="/_notebook/friend.css"></head>',
+                    1,
+                )
+            return reply.status, reply.reason, headers, content
         finally:
             connection.close()
 
     def _session_scope(self):
         return "demo"
 
+    def update_bookmark(self, query):
+        if self.headers.get("Origin") != PUBLIC or query not in ("", "batch=1"):
+            return self.send_error(403)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return self.send_error(400)
+        if not 0 < length <= 2048 or self.headers.get("Transfer-Encoding"):
+            return self.send_error(400)
+        body = bookmark_update(self.rfile.read(length), batch=bool(query))
+        if body is None:
+            return self.send_error(403)
+        path = BOOKMARK_UPDATE + ("?batch=1" if query else "")
+        try:
+            self._send(*self._forward(path=path, body=body))
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except (OSError, http.client.HTTPException):
+            self.send_error(502, "Karakeep unavailable")
+
     def handle_request(self):
-        path = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        path = url.path
         if self.command == "GET" and path == "/":
             return self._send(302, "Found", [("Location", "/dashboard/bookmarks")], b"")
+        if self.command == "GET" and path == VISITOR_CSS:
+            return self._send(
+                200,
+                "OK",
+                [
+                    ("Content-Type", "text/css; charset=utf-8"),
+                    ("Cache-Control", "no-cache"),
+                ],
+                Path(__file__).with_name("friend.css").read_bytes(),
+            )
+        if self.command == "POST" and path == BOOKMARK_UPDATE:
+            return self.update_bookmark(url.query)
         if self.command == "POST" and path == "/_notebook/answer":
             if self.headers.get("Origin") != PUBLIC:
                 return self.send_error(403)

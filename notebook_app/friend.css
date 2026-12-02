@@ -1,0 +1,24 @@
+/* Match the native dashboard's controls to the operations available to visitors. */
+main form:has(textarea[placeholder]),
+header button:is([aria-label="Bulk edit"], [aria-label="View options"]),
+button:is([aria-label="Select"], [aria-label="New list"], [aria-label="Edit details"], [aria-label="Edit note"], [aria-label="Manage lists"], [aria-label="Add banner"], [aria-label="Recrawl"], [aria-label="Delete"]),
+:is([role="menuitem"], [role="menuitemcheckbox"]):has(svg:is(.lucide-square, .lucide-pencil, .lucide-tag, .lucide-list, .lucide-image-plus, .lucide-rotate-cw, .lucide-trash-2, .lucide-hard-drive-download)),
+[role="menuitem"]:has(a[href^="/settings"]),
+button:has(> svg.lucide-grip-vertical) {
+  display: none !important;
+}
+
+/* The preview still shows saved text, tags and lists without their editors. */
+[role="menuitem"]:has(svg.lucide-square-pen),
+main button[aria-label="More"],
+main button:has(> svg:is(.lucide-pencil, .lucide-image-plus, .lucide-paperclip)),
+main button[aria-label="Add banner image"],
+main button[aria-label="Upload file"],
+main input[aria-label="Add tag"],
+main button:has(> svg.lucide-plus),
+main textarea[aria-label="Note"],
+main label:has(input[type="file"]),
+main button:has(> svg.lucide-merge),
+header button:has([data-slot="avatar"]) {
+  display: none !important;
+}
